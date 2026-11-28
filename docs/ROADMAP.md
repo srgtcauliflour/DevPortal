@@ -22,7 +22,9 @@
 - [x] Export CSR without exporting the private key.
 - [x] Associate issued certificate records with local signing-key and account references.
 - [x] Submit certificate creation requests and retrieve issued certificates (real-account validation pending).
-- [ ] Password-protected P12 export/import and interoperability tests.
+- [x] Import existing password-protected P12 files and validate P-256 identity/key matching.
+- [ ] Password-protected P12 export and interoperability tests.
+- [x] Store imported P12 data in device-only Keychain; never persist its password.
 - [x] Use exportable software-key material for CSR issuance; Secure Enclave key export remains intentionally unsupported.
 
 ## M3 — Provisioning and signing packages
