@@ -20,10 +20,10 @@
 - [x] Build PKCS#10 certificate signing requests on-device.
 - [x] Store generated private keys in device-only Keychain items.
 - [x] Export CSR without exporting the private key.
-- [ ] Persist key metadata and associate keys with issued Apple certificates.
-- [ ] Submit certificate creation requests and retrieve issued certificates.
+- [x] Associate issued certificate records with local signing-key and account references.
+- [x] Submit certificate creation requests and retrieve issued certificates (real-account validation pending).
 - [ ] Password-protected P12 export/import and interoperability tests.
-- [ ] Distinguish exportable software keys from non-exportable Secure Enclave keys.
+- [x] Use exportable software-key material for CSR issuance; Secure Enclave key export remains intentionally unsupported.
 
 ## M3 — Provisioning and signing packages
 - [ ] Development and Ad Hoc profile creation.

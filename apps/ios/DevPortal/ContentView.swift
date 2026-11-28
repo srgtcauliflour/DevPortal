@@ -26,7 +26,7 @@ struct ContentView: View {
                 }
 
                 Section {
-                    Text("The certificate toolkit generates a local software key and exports a CSR. Apple certificate issuance, P12 export and provisioning profile creation are subsequent steps.")
+                    Text("The certificate toolkit generates a local software key, exports a CSR and can request an Apple-issued certificate. P12 export and provisioning profile creation are subsequent steps.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

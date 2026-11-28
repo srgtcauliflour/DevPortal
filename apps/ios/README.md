@@ -6,6 +6,6 @@ Requirements: Xcode 16+ for the initial scaffold; deployment target selected aft
 
 API private keys are imported by the user and stored in Keychain. Generated P-256 software signing keys are also stored in device-only Keychain items. CSR exports contain only the public certificate request, never the private key. Secure Enclave identities are non-exportable; P12 export requires a separate exportable software-key identity.
 
-The certificate request implementation creates a PKCS#10 request using ECDSA P-256/SHA-256. Apple certificate issuance, P12 export and provisioning profile creation are separate steps and are not claimed as implemented yet.
+The certificate request implementation creates a PKCS#10 request using ECDSA P-256/SHA-256. The client can request Apple Development and Distribution certificates through App Store Connect and verifies the returned certificate public key against the local private key before persisting it. This API flow still requires validation with a real developer account. Password-protected P12 export/import and provisioning profile creation are not implemented yet.
 
 Never put credentials in source control, preferences, analytics or logs.
