@@ -4,12 +4,14 @@ import CryptoKit
 enum AppStoreConnectError: LocalizedError {
     case invalidPrivateKey
     case invalidResponse
+    case invalidCSR
     case http(Int, String)
 
     var errorDescription: String? {
         switch self {
         case .invalidPrivateKey: return "The .p8 key could not be parsed. Check that this is the original App Store Connect API private key."
         case .invalidResponse: return "Apple returned an unexpected response."
+        case .invalidCSR: return "The certificate request is not a valid PEM-encoded PKCS#10 request."
         case .http(let code, let message): return "Apple API error (HTTP \(code)): \(message)"
         }
     }
@@ -26,6 +28,28 @@ struct TeamInventory {
     var certificates: [InventoryRecord] = []
     var profiles: [InventoryRecord] = []
     var bundleIDs: [InventoryRecord] = []
+}
+
+enum AppleCertificateType: String, CaseIterable, Identifiable {
+    case iosDevelopment = "IOS_DEVELOPMENT"
+    case iosDistribution = "IOS_DISTRIBUTION"
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .iosDevelopment: return "iOS Development"
+        case .iosDistribution: return "iOS Distribution"
+        }
+    }
+}
+
+struct IssuedAppleCertificate {
+    let id: String
+    let certificateDER: Data
+    let expirationDate: Date?
+    let serialNumber: String?
+    let displayName: String?
+    let certificateType: String
 }
 
 struct AppStoreConnectClient {
@@ -61,6 +85,54 @@ struct AppStoreConnectClient {
         async let profiles = fetchRecords(path: "/v1/profiles?limit=200", titleKeys: ["name", "profileType"], detailKeys: ["expirationDate", "profileState"])
         async let bundleIDs = fetchRecords(path: "/v1/bundleIds?limit=200", titleKeys: ["name", "identifier"], detailKeys: ["identifier", "platform"])
         return try await TeamInventory(devices: devices, certificates: certificates, profiles: profiles, bundleIDs: bundleIDs)
+    }
+
+    /// Submits a locally generated PKCS#10 PEM request to the selected account/team.
+    /// The matching private key remains on this device; only the CSR is sent to Apple.
+    func createCertificate(csrPEM: String, type: AppleCertificateType) async throws -> IssuedAppleCertificate {
+        guard Self.pemPayload(csrPEM, label: "CERTIFICATE REQUEST") != nil else {
+            throw AppStoreConnectError.invalidCSR
+        }
+        let body: [String: Any] = [
+            "data": [
+                "type": "certificates",
+                "attributes": [
+                    "certificateType": type.rawValue,
+                    // App Store Connect expects the PEM CSR text, not an additional
+                    // base64 encoding of the already-base64 PEM payload.
+                    "csrContent": csrPEM
+                ]
+            ]
+        ]
+        var request = URLRequest(url: URL(string: "https://api.appstoreconnect.apple.com/v1/certificates")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(try token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AppStoreConnectError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw AppStoreConnectError.http(http.statusCode, Self.appleErrorMessage(data))
+        }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let row = json["data"] as? [String: Any],
+              let id = row["id"] as? String,
+              let attrs = row["attributes"] as? [String: Any],
+              let certificateContent = attrs["certificateContent"] as? String,
+              let certificateDER = Data(base64Encoded: certificateContent) else {
+            throw AppStoreConnectError.invalidResponse
+        }
+        let expirationDate = (attrs["expirationDate"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+        return IssuedAppleCertificate(
+            id: id,
+            certificateDER: certificateDER,
+            expirationDate: expirationDate,
+            serialNumber: attrs["serialNumber"] as? String,
+            displayName: attrs["displayName"] as? String,
+            certificateType: attrs["certificateType"] as? String ?? type.rawValue
+        )
     }
 
     private func fetchRecords(path: String, titleKeys: [String], detailKeys: [String]) async throws -> [InventoryRecord] {
@@ -101,6 +173,15 @@ struct AppStoreConnectClient {
             }
         } while true
         return all
+    }
+
+    private static func pemPayload(_ pem: String, label: String) -> Data? {
+        let begin = "-----BEGIN \(label)-----"
+        let end = "-----END \(label)-----"
+        guard let start = pem.range(of: begin),
+              let finish = pem.range(of: end, range: start.upperBound..<pem.endIndex) else { return nil }
+        let payload = pem[start.upperBound..<finish.lowerBound].filter { !$0.isWhitespace }
+        return Data(base64Encoded: String(payload))
     }
 
     private static func appleErrorMessage(_ data: Data) -> String {
