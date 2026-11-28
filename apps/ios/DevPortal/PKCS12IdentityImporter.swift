@@ -44,7 +44,8 @@ enum PKCS12IdentityImporter {
         }
 
         for entry in entries {
-            guard let identity = entry[kSecImportItemIdentity as String] as? SecIdentity else { continue }
+            guard let identityValue = entry[kSecImportItemIdentity as String] else { continue }
+            let identity = identityValue as! SecIdentity
             var certificate: SecCertificate?
             var privateKey: SecKey?
             guard SecIdentityCopyCertificate(identity, &certificate) == errSecSuccess,
