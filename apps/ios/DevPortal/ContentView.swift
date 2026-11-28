@@ -14,6 +14,9 @@ struct ContentView: View {
                     NavigationLink { AccountListView() } label: {
                         Label("Apple Developer Accounts (\(accountStore.connections.count))", systemImage: "person.crop.circle")
                     }
+                    NavigationLink { CSRView() } label: {
+                        Label("Certificate & Key Toolkit", systemImage: "key.horizontal")
+                    }
                 } header: { Text("Workspace") }
 
                 Section("Standalone operation") {
@@ -23,7 +26,7 @@ struct ContentView: View {
                 }
 
                 Section {
-                    Text("This milestone provides credential import and read-only inventory. Device registration, certificate creation, P12 export and profile creation are subsequent milestones.")
+                    Text("The certificate toolkit generates a local software key and exports a CSR. Apple certificate issuance, P12 export and provisioning profile creation are subsequent steps.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
