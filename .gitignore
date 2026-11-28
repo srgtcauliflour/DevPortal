@@ -1,0 +1,16 @@
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+*.csr
+*.pem
+*.key
+DerivedData/
+.build/
+*.xcuserstate
+xcuserdata/
+.env
+.env.*
+*.sqlite*
+.secrets/
+.DS_Store
