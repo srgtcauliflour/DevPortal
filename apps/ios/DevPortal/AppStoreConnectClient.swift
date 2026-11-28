@@ -50,7 +50,8 @@ struct AppStoreConnectClient {
             let payloadPart = try Self.base64URL(JSONSerialization.data(withJSONObject: payload))
             let signingInput = "\(headerPart).\(payloadPart)"
             let signature = try key.signature(for: Data(signingInput.utf8))
-            return "\(signingInput).\(Self.base64URL(signature.rawRepresentation))"
+            let signaturePart = try Self.base64URL(signature.rawRepresentation)
+            return "\(signingInput).\(signaturePart)"
         }
     }
 
@@ -75,8 +76,7 @@ struct AppStoreConnectClient {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw AppStoreConnectError.invalidResponse }
             guard (200...299).contains(http.statusCode) else {
-                let message = Self.appleErrorMessage(data)
-                throw AppStoreConnectError.http(http.statusCode, message)
+                throw AppStoreConnectError.http(http.statusCode, Self.appleErrorMessage(data))
             }
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw AppStoreConnectError.invalidResponse
