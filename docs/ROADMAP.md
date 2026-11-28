@@ -4,14 +4,16 @@
 - [x] Confirm local-first, independent-client direction.
 - [x] Define bring-your-own-credentials and multi-team account model.
 - [x] Define iPhone standalone capability boundaries.
-- [ ] Add platform build/test pipelines.
+- [x] Add iOS project generation and simulator CI workflow.
 
-## M1 — Native iPhone foundation
-- [ ] SwiftUI navigation and account/team switcher.
-- [ ] Keychain-backed API key import and secure deletion.
-- [ ] App Store Connect JWT signer and API client.
-- [ ] Team validation and read-only inventory.
-- [ ] Document picker and secure export UX.
+## M1 — Native iPhone account and inventory foundation
+- [x] SwiftUI navigation and account connection list.
+- [x] Keychain-backed API key import and deletion.
+- [x] On-device ES256 JWT generation.
+- [x] Direct App Store Connect API client.
+- [x] Read-only devices, certificates, profiles and Bundle ID inventory.
+- [ ] Validate against a real Apple Developer account and permission configurations.
+- [ ] Improve pagination, API error mapping and account health indicators.
 
 ## M2 — Linux and Windows foundations
 - [ ] Desktop shell and local vault adapters.

@@ -10,15 +10,16 @@ enum KeychainVaultError: Error {
 /// access-control policy and re-authentication for sensitive exports.
 struct KeychainVault {
     func save(_ data: Data, account: String, service: String = "com.devportal.api-key") throws {
-        let query: [String: Any] = [
+        let identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
-        let status = SecItemAdd(query as CFDictionary, nil)
+        SecItemDelete(identity as CFDictionary)
+        var item = identity
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainVaultError.unexpectedStatus(status) }
     }
 
