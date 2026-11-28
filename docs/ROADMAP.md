@@ -28,8 +28,11 @@
 - [x] Use exportable software-key material for CSR issuance; Secure Enclave key export remains intentionally unsupported.
 
 ## M3 — Provisioning and signing packages
-- [ ] Development and Ad Hoc profile creation.
-- [ ] Profile download, decode and validation.
+- [x] iPhone UI to select App ID, matching certificate and registered devices.
+- [x] Create iOS Development and Ad Hoc profiles through App Store Connect API.
+- [x] Decode and export the returned .mobileprovision file.
+- [ ] Real-account validation of profile creation and installability.
+- [ ] Profile inventory detail, expiry and device coverage validation.
 - [ ] ZIP package builder; manifest contains no passwords.
 - [ ] Expiration and device coverage checks.
 

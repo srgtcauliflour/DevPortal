@@ -17,6 +17,9 @@ struct ContentView: View {
                     NavigationLink { CSRView() } label: {
                         Label("Certificate & Key Toolkit", systemImage: "key.horizontal")
                     }
+                    NavigationLink { ProvisioningView() } label: {
+                        Label("Provisioning Profiles", systemImage: "doc.badge.gearshape")
+                    }
                 } header: { Text("Workspace") }
 
                 Section("Standalone operation") {
@@ -26,7 +29,7 @@ struct ContentView: View {
                 }
 
                 Section {
-                    Text("The certificate toolkit generates a local software key, exports a CSR and can request an Apple-issued certificate. P12 export and provisioning profile creation are subsequent steps.")
+                    Text("The certificate toolkit generates local software keys, imports existing P12 identities and requests Apple-issued certificates. Provisioning profiles can be created and exported directly from this iPhone.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

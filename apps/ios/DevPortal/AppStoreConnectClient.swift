@@ -135,6 +135,119 @@ struct AppStoreConnectClient {
         )
     }
 
+
+    func fetchProvisioningOptions() async throws -> ProvisioningOptions {
+        async let bundleIDs = fetchSelectableRecords(path: "/v1/bundleIds?limit=200", type: "bundleIds",
+                                                     titleKeys: ["name", "identifier"], detailKeys: ["identifier", "platform"])
+        async let certificates = fetchSelectableRecords(path: "/v1/certificates?limit=200", type: "certificates",
+                                                         titleKeys: ["displayName", "name", "certificateType"],
+                                                         detailKeys: ["certificateType", "expirationDate"])
+        async let devices = fetchSelectableRecords(path: "/v1/devices?limit=200", type: "devices",
+                                                   titleKeys: ["name", "udid"], detailKeys: ["platform", "status"])
+        return try await ProvisioningOptions(bundleIDs: bundleIDs, certificates: certificates, devices: devices)
+    }
+
+    /// Creates an iOS Development or Ad Hoc profile. This is a production-changing
+    /// Apple API operation and is only called after the user taps Create.
+    func createProvisioningProfile(name: String, type: ProvisioningProfileType,
+                                   bundleID: String, certificateIDs: [String],
+                                   deviceIDs: [String]) async throws -> CreatedProvisioningProfile {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !bundleID.isEmpty, !certificateIDs.isEmpty else {
+            throw AppStoreConnectError.invalidResponse
+        }
+        if type.requiresDevices && deviceIDs.isEmpty {
+            throw AppStoreConnectError.http(400, "Select at least one registered device for this profile type.")
+        }
+        var relationships: [String: Any] = [
+            "bundleId": ["data": ["type": "bundleIds", "id": bundleID]],
+            "certificates": ["data": certificateIDs.map { ["type": "certificates", "id": $0] }]
+        ]
+        if type.requiresDevices {
+            relationships["devices"] = ["data": deviceIDs.map { ["type": "devices", "id": $0] }]
+        }
+        let body: [String: Any] = [
+            "data": [
+                "type": "profiles",
+                "attributes": ["name": name, "profileType": type.rawValue],
+                "relationships": relationships
+            ]
+        ]
+        let data = try await sendJSON(method: "POST", path: "/v1/profiles", body: body)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let row = json["data"] as? [String: Any],
+              let id = row["id"] as? String,
+              let attrs = row["attributes"] as? [String: Any],
+              let content = attrs["profileContent"] as? String,
+              let profileData = Data(base64Encoded: content) else {
+            throw AppStoreConnectError.invalidResponse
+        }
+        return CreatedProvisioningProfile(
+            id: id,
+            name: attrs["name"] as? String ?? name,
+            uuid: attrs["uuid"] as? String,
+            profileType: attrs["profileType"] as? String ?? type.rawValue,
+            profileState: attrs["profileState"] as? String,
+            expirationDate: (attrs["expirationDate"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
+            data: profileData
+        )
+    }
+
+    private func fetchSelectableRecords(path: String, type: String, titleKeys: [String],
+                                        detailKeys: [String]) async throws -> [ProvisioningResource] {
+        var components = URLComponents(string: "https://api.appstoreconnect.apple.com" + path)!
+        var result: [ProvisioningResource] = []
+        var pageCount = 0
+        repeat {
+            guard let url = components.url else { throw AppStoreConnectError.invalidResponse }
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("Bearer \(try token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw AppStoreConnectError.invalidResponse }
+            guard (200...299).contains(http.statusCode) else {
+                throw AppStoreConnectError.http(http.statusCode, Self.appleErrorMessage(data))
+            }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw AppStoreConnectError.invalidResponse
+            }
+            if let rows = json["data"] as? [[String: Any]] {
+                for row in rows {
+                    guard let id = row["id"] as? String else { continue }
+                    let attrs = row["attributes"] as? [String: Any] ?? [:]
+                    let title = titleKeys.compactMap { attrs[$0] as? String }.first ?? "Unnamed resource"
+                    let detail = detailKeys.compactMap { attrs[$0] as? String }.joined(separator: " · ")
+                    let status = attrs["status"] as? String
+                    result.append(ProvisioningResource(id: id, type: type, title: title,
+                                                       detail: detail.isEmpty ? (status ?? "") : detail,
+                                                       state: status ?? ""))
+                }
+            }
+            pageCount += 1
+            if let links = json["links"] as? [String: Any],
+               let next = links["next"] as? String, pageCount < 20 {
+                components = URLComponents(string: next) ?? components
+            } else { break }
+        } while true
+        return result
+    }
+
+    private func sendJSON(method: String, path: String, body: [String: Any]) async throws -> Data {
+        var request = URLRequest(url: URL(string: "https://api.appstoreconnect.apple.com" + path)!)
+        request.httpMethod = method
+        request.setValue("Bearer \(try token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AppStoreConnectError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw AppStoreConnectError.http(http.statusCode, Self.appleErrorMessage(data))
+        }
+        return data
+    }
+
     private func fetchRecords(path: String, titleKeys: [String], detailKeys: [String]) async throws -> [InventoryRecord] {
         var components = URLComponents(string: "https://api.appstoreconnect.apple.com" + path)!
         var all: [InventoryRecord] = []
