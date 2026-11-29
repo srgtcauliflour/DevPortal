@@ -3,6 +3,7 @@
 use devportal_core::{
     apple_api::{AppleApiClient, AppleApiCredentials, AppleCertificateType, AppleResource},
     credential_vault::{CredentialVault, VaultError},
+    pairing::{start_p12_handoff, P12HandoffInfo},
     signing::{create_pkcs12, generate_p256_csr, verify_certificate_matches_key},
 };
 use serde::{Deserialize, Serialize};
@@ -404,6 +405,44 @@ async fn export_signing_p12(
             .unwrap_or("DevPortal-Identity.p12").to_owned();
         Ok(P12ExportSummary { file_name, byte_length: p12.len(), key_match_verified: true, round_trip_verified: true })
     }).await.map_err(|_| "The P12 export task could not be completed.".to_owned())?
+}
+
+
+#[tauri::command]
+async fn send_signing_p12_to_iphone(
+    signing_key_id: String,
+    apple_certificate_id: String,
+    certificate_type: String,
+    password: String,
+) -> Result<P12HandoffInfo, String> {
+    if !safe_id(&signing_key_id) || !safe_id(&apple_certificate_id) {
+        return Err("The selected signing key or Apple certificate identifier is invalid.".to_owned());
+    }
+    let certificate_type = match certificate_type.as_str() {
+        "IOS_DEVELOPMENT" => AppleCertificateType::IosDevelopment,
+        "IOS_DISTRIBUTION" => AppleCertificateType::IosDistribution,
+        _ => return Err("Choose a supported iOS certificate type.".to_owned()),
+    };
+    let password = Zeroizing::new(password);
+    if !(12..=256).contains(&password.len()) || password.as_bytes().contains(&0) {
+        return Err("Use a P12 password between 12 and 256 bytes.".to_owned());
+    }
+    let vault = CredentialVault::new().map_err(vault_error)?;
+    let key = vault.load_signing_key(&signing_key_id).map_err(vault_error)?;
+    let key_pem = Zeroizing::new(String::from_utf8(key.to_vec())
+        .map_err(|_| "The saved signing key is not valid UTF-8.".to_owned())?);
+    let cert_id = format!("{}-{}-{}", signing_key_id, certificate_type.as_str().to_ascii_lowercase(), apple_certificate_id);
+    let certificate = vault.load_signing_certificate(&cert_id).map_err(vault_error)?;
+    let p12 = create_pkcs12(key_pem.as_str(), certificate.as_slice(), password.as_str())
+        .map_err(|_| "DevPortal could not create and strictly verify the P12 identity.".to_owned())?;
+    let started = start_p12_handoff(p12, certificate.as_slice())
+        .await
+        .map_err(|_| "DevPortal could not start the secure local iPhone handoff listener.".to_owned())?;
+    let info = started.info;
+    tauri::async_runtime::spawn(async move {
+        let _ = started.task.await;
+    });
+    Ok(info)
 }
 
 fn vault_error(error: VaultError) -> String {

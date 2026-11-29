@@ -132,3 +132,6 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Pairing v1 uses manual entry of host, port, one-time token and TLS fingerprint rather than QR scanning. QR provisioning can be added after the authenticated transport is validated.
 
 - Transport lifetime correction: the expected Apple certificate fingerprint is copied into a fixed-size digest before the asynchronous one-shot server task is spawned, so the task owns all data and does not retain a borrowed certificate slice.
+
+- Wired the desktop Tauri UI to the one-shot handoff core. After explicit confirmation, the native command recreates and strictly validates the P12, starts the TLS 1.3 listener and returns only host candidates, port, one-time token, TLS fingerprint and expected Apple certificate fingerprint. The P12 bytes stay inside the Rust task and are sent directly to the connected phone. The UI never receives the P12.
+- Desktop listener is limited to one connection, a three-minute expiry and a one-time token. iPhone client and end-to-end testing are still pending.
