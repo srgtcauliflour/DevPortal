@@ -2,38 +2,76 @@
 
 Open-source, local-first Apple Developer account and signing manager.
 
-DevPortal is designed as three independent clients: native iPhone, Linux desktop and Windows desktop. Each client performs Apple Developer operations directly wherever technically supported. A PC companion is optional, never a prerequisite for ordinary account, device, certificate or profile management.
+DevPortal is designed as three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each client communicates directly with Apple's supported services wherever technically possible. The iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-## Principles
+**Important:** the iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. The desktop currently has a tested Rust domain-core foundation, not a finished GUI application. Pairing and P12 return-to-iPhone are specified but not implemented yet.
+
+## Product principles
+
 - Standalone clients; no mandatory PC server or vendor-hosted backend.
-- Bring your own App Store Connect API credentials.
-- Multiple Apple Developer API connections and teams per local user.
-- Secrets remain in the platform secure store.
-- Open-source, auditable and community maintained.
+- Bring your own App Store Connect API credentials; no central DevPortal account.
+- Multiple Apple API connections and team contexts.
+- Secrets remain in platform secure storage and are never silently synced.
+- Optional direct, encrypted, user-approved iPhone ↔ desktop handoff.
+- Apache-2.0 licensed and community maintained.
 
-## Platforms
-| Client | Runtime | Secure storage |
+## Platforms and current status
+
+| Client | Current implementation | Secure storage target |
 |---|---|---|
-| iPhone/iPad | Native SwiftUI | iOS Keychain |
-| Linux | Desktop client | Secret Service/libsecret |
-| Windows | Desktop client | Credential Manager / DPAPI |
-| Optional companion | Local service only for desktop-only handoff | Host OS vault |
+| iPhone/iPad | SwiftUI app; account connections, inventory, CSR/certificate flows, P12 import, provisioning profiles and ZIP signing-package builder | iOS device-only Keychain |
+| Linux | Rust domain core and CI pass; desktop GUI and Apple workflows planned | Secret Service/libsecret |
+| Windows | Rust domain core and CI pass; desktop GUI and Apple workflows planned | Windows Credential Manager / DPAPI |
 
-## Account setup
-Each user imports their own App Store Connect API key, Key ID and Issuer ID. The private key is stored locally in the OS secure store. Users can add multiple connections and teams. DevPortal never asks for Apple Account passwords or 2FA codes and never sends API private keys to project infrastructure.
+The iOS GitHub Actions workflow currently builds for the iOS Simulator. It does not yet produce a signed, installable IPA. Real-account Apple API validation and physical-device signing/install testing remain separate tasks.
 
-## Signing
-A client generates an exportable software private key and CSR locally, submits only the CSR to Apple, receives the certificate, and packages the matching certificate/private key into a password-protected P12. Secure Enclave keys are non-exportable and cannot be used for P12 export. The UI must distinguish those identities.
+## Apple account setup
 
-Provisioning profiles use the selected team, App ID, certificate and eligible registered devices. Signing ZIPs may contain P12, mobileprovision and a manifest; never place P12 passwords or private keys in the manifest.
+Each user imports their own App Store Connect API key, Key ID and Issuer ID. The private key is stored locally in the platform secure store. Users can add multiple connections for different account/team contexts. Permissions are those granted by Apple. DevPortal never asks for Apple Account passwords or two-factor authentication codes.
 
-## API limitations
-Apple API operations are capability-gated. Device registration, listing and status updates are supported; device removal is not available through the App Store Connect API and must be handed off to Apple's Developer website. Never simulate unsupported operations.
+## Certificates, P12 and provisioning
+
+The iPhone can generate an exportable P-256 software key and CSR, request supported Apple certificates, verify the returned certificate against the local key, import existing password-protected P12 identities, and create Development/Ad Hoc provisioning profiles through the App Store Connect API. It can package an imported P12 and a saved profile into a ZIP with a password-free manifest.
+
+P12 export using an iPhone-generated private key is not implemented natively. The planned optional PC workflow lets the iPhone initiate P12 packaging and receive the completed P12 bytes back. For an iPhone-originated identity, this requires explicit consent to transfer an exportable software private key over the authenticated encrypted session. A CSR alone is insufficient to reconstruct the private key. Secure Enclave keys are non-exportable and cannot be used for this handoff.
+
+The receiving iPhone must independently validate the returned P12—including certificate/private-key match and expected certificate fingerprint—and save it in device-only Keychain before showing success. The PC must also be able to create and manage P12 identities independently.
+
+Never put P12 passwords or private keys in manifests, logs, metadata or source control.
+
+## Pairing and privacy
+
+Pairing is optional. The intended design uses direct TLS 1.3, QR-based device identity confirmation, per-task user approval and bounded artifact transfer. There is no DevPortal relay or mandatory cloud service. See [docs/PAIRING-PROTOCOL.md](docs/PAIRING-PROTOCOL.md).
 
 ## Repository layout
-- apps/ios: native SwiftUI client.
-- apps/desktop: Linux/Windows client (planned).
-- packages/domain: shared domain model and validation (planned).
-- docs: architecture, account model, security and roadmap.
 
-See docs/ROADMAP.md for implementation status. See SECURITY.md before reporting vulnerabilities.
+- `apps/ios/` — native SwiftUI iPhone app.
+- `desktop/` — Rust cross-platform desktop domain core; GUI is planned.
+- `.github/workflows/` — iOS simulator and Linux/Windows core CI.
+- `docs/ARCHITECTURE.md` — product and platform architecture.
+- `docs/PAIRING-PROTOCOL.md` — secure handoff specification.
+- `docs/ROADMAP.md` — implementation milestones and status.
+- `HANDOFF.md` — canonical AI/contributor pickup guide, current state and mandatory update protocol.
+- `SECURITY.md` — security policy.
+
+## Development
+
+Desktop Rust core (stable Rust toolchain):
+
+```sh
+cd desktop
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --workspace --release
+```
+
+For iOS project generation and simulator build, see [apps/ios/README.md](apps/ios/README.md) and [the iOS Actions workflow](.github/workflows/ios-build.yml).
+
+## Contribution and project status
+
+Before changing code, read [HANDOFF.md](HANDOFF.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PAIRING-PROTOCOL.md](docs/PAIRING-PROTOCOL.md) and [SECURITY.md](SECURITY.md).
+
+**Every code, test, dependency, architecture, UI or workflow change must update `HANDOFF.md` in the same commit/PR.** Update the roadmap and this README when status or user-facing behaviour changes. The handoff file is contributor-maintained; it is not automatically updated by GitHub.
+
+See [LICENSE](LICENSE) for Apache-2.0 terms.
