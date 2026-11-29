@@ -262,3 +262,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Kernel interop configuration stdin correction — 2026-11-29
 - CI confirmed that `wg set` could not read a temporary key file inside the disposable network namespace, even after creating it as root with mode 0600. The integration test stopped before handshake or sustained traffic.
 - Removed the key file. The harness now passes its deterministic test-only WireGuard config to `wg setconf` through stdin, so test key material is neither persisted nor printed. Fresh CI is required; the independent interop outcome is still unknown.
+
+
+## Namespace key setup correction — 2026-11-29
+- Commit `c920683d8c6b0cf1c1e7e3777c30797579dd1ef7` also failed at kernel setup: the `wg` binary could not open `/dev/stdin` after `ip netns exec` (`fopen: Permission denied`). No handshake or traffic was tested.
+- The harness now pipes the fixed test key into a root shell running inside the namespace; that shell creates a mode-0600 transient file in its own mount namespace and immediately invokes `wg set`. The key is never included in a command argument, output or committed file. Fresh CI is required to see whether this setup works.

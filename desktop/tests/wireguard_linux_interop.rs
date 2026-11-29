@@ -187,13 +187,13 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     ));
 
     let peer_key = STANDARD.encode(iphone_public.as_bytes());
-    let configuration = format!(
-        "[Interface]\nPrivateKey = {}\nListenPort = {WG_PORT}\n\n[Peer]\nPublicKey = {peer_key}\nAllowedIPs = 10.77.0.2/32\nPersistentKeepalive = 25\n",
-        STANDARD.encode(desktop_secret.to_bytes())
+    let private_key = STANDARD.encode(desktop_secret.to_bytes());
+    let set_command = format!(
+        "umask 077; cat > /tmp/devportal-wg-test-key; wg set wg0 private-key /tmp/devportal-wg-test-key listen-port {WG_PORT} peer {peer_key} allowed-ips 10.77.0.2/32 persistent-keepalive 25"
     );
     sudo_with_input(
-        &in_namespace(&network.namespace, &["wg", "setconf", "wg0", "/dev/stdin"]),
-        configuration.as_bytes(),
+        &in_namespace(&network.namespace, &["sh", "-c", &set_command]),
+        private_key.as_bytes(),
     );
     sudo(&in_namespace(
         &network.namespace,
