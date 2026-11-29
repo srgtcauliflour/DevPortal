@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit before the key/CSR milestone: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. iOS Simulator, Linux and Windows Rust formatting/Clippy/tests/release builds, Linux and Windows Tauri executable builds, and handoff enforcement all passed.
+Latest fully green commit before the key/CSR milestone: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. The desktop key/CSR code is in the current main history; CI is being rerun after formatting and test corrections.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -80,4 +80,4 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. The desktop key/CSR milestone is implemented in commit f9e0a5f but its new CI runs have not yet been observed. Do not mark it green until all four workflows pass.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. The desktop key/CSR milestone is implemented in current main commit but its new CI runs have not yet been observed. Do not mark it green until all four workflows pass.
