@@ -1,6 +1,5 @@
 #![cfg(target_os = "linux")]
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use boringtun::{
     noise::{Tunn, TunnResult},
     x25519::{PublicKey, StaticSecret},

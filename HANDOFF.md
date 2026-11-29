@@ -324,3 +324,6 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - The hosted runner consistently denied `wg` configuration reads under `/tmp`, `/run` and `/dev/stdin`, so the independent test never reached handshake.
 - Replaced `wg set` configuration in the opt-in Linux test with direct WireGuard generic-netlink messages for family lookup and device/peer setup. The private key stays in process memory; the ignored test is invoked separately as root after standard builds.
 - Desktop Core CI now installs only `iproute2`, leaves the normal test suite unprivileged, then runs the ignored Linux interop test under sudo. The generic-netlink wire format and 190-second session have not yet passed CI; this is the active validation point.
+
+
+- Static review removed the now-unused Base64 test import and fixed the family-name attribute to terminate with a NUL byte as required by generic netlink. CI is the next verification point.
