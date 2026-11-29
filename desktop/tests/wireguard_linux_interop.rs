@@ -109,8 +109,7 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let id = Uuid::new_v4().simple().to_string();
     let namespace = format!("devportal-{}", &id[..8]);
     let host_veth = format!("dph{}", &id[..8]);
-    let key_file = std::env::var("CARGO_MANIFEST_DIR")
-        .expect("Cargo manifest directory")
+    let key_file = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo manifest directory")
         + &format!("/target/devportal-wg-test-key-{}", &id[..8]);
     let peer_veth = format!("dpp{}", &id[..8]);
     let network = TestNetwork {
@@ -128,7 +127,9 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let mut key_options = OpenOptions::new();
     key_options.write(true).create_new(true).mode(0o644);
     std::io::Write::write_all(
-        &mut key_options.open(&network.key_file).expect("create test key"),
+        &mut key_options
+            .open(&network.key_file)
+            .expect("create test key"),
         key_contents.as_bytes(),
     )
     .expect("write test key");

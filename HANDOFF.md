@@ -272,3 +272,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Linux key-file visibility adjustment — 2026-11-29
 - Commit `bcd2b20ad9d8c14bdd1717cc88934c15202efa25` still failed before handshake: `wg setconf` reported `fopen: Permission denied` for `/dev/stdin`, even though the root shell received the pipe. No independent packet traffic was exercised.
 - Moved the generated deterministic key file into Cargo's ignored `target` directory and set mode 0644 so the isolated namespace can read it despite runner UID/mount mappings; the file is removed on test cleanup and never printed or committed. Fresh CI will decide whether this environment issue is resolved.
+
+
+## Test-key visibility formatting correction — 2026-11-29
+- Commit `b2515f49007ba954d4ebd939d674bb6f8fc60b58` was rejected by rustfmt on two lines in the Linux integration test before Clippy or runtime tests.
+- Applied the exact CI formatter layout. The next Desktop Core run will exercise the updated readable test-key path.
