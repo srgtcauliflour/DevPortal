@@ -105,7 +105,8 @@ mod tests {
     #[test]
     fn connection_ids_are_scoped_and_path_safe() {
         assert!(validate_connection_id("account-01_ABC").is_ok());
-        for invalid in ["", "../account", "account/name", "account\n", "x".repeat(129).as_str()] {
+        let too_long = "x".repeat(129);
+        for invalid in ["", "../account", "account/name", "account\n", too_long.as_str()] {
             assert_eq!(
                 validate_connection_id(invalid),
                 Err(VaultError::InvalidConnectionId)

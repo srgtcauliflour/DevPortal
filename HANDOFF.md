@@ -4,7 +4,7 @@ Canonical pickup document. Read before changing code. Maintained for any AI assi
 
 Last updated: 2026-11-29
 Latest verified API-core commit 2bbbbe2aa6d00d9ae04e6a9152355229a59d3afe: Linux Rust core formatting, Clippy, tests and release build passed; Windows formatting, Clippy, tests and release build passed. iOS Simulator and handoff guard passed. Linux/Windows Tauri executable builds are still running for that commit.
-Current milestone: native OS credential-vault adapter added in this commit; fresh CI validation is pending.
+Current milestone: native OS credential-vault adapter added in commit 83b9a04; fresh CI validation is pending. A follow-up adjusts the overlength-ID test fixture to use a named String with a clear lifetime.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
