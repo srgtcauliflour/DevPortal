@@ -135,6 +135,26 @@ fn certificate_request_body(csr_pem: &str, certificate_type: AppleCertificateTyp
     })
 }
 
+fn certificate_read_url(certificate_id: &str) -> Result<Url, AppleApiError> {
+    if certificate_id.is_empty()
+        || certificate_id.len() > 128
+        || certificate_id.chars().any(char::is_control)
+    {
+        return Err(AppleApiError::InvalidResponse);
+    }
+    let mut url = Url::parse(&format!("{APPLE_API_ORIGIN}/v1/certificates/"))
+        .map_err(|_| AppleApiError::InvalidResponse)?;
+    url.path_segments_mut()
+        .map_err(|_| AppleApiError::InvalidResponse)?
+        .push(certificate_id);
+    url.query_pairs_mut().append_pair(
+        "fields[certificates]",
+        "certificateContent,certificateType,displayName,serialNumber,expirationDate",
+    );
+    validate_apple_url(&url)?;
+    Ok(url)
+}
+
 fn valid_csr_pem(csr_pem: &str) -> bool {
     const BEGIN: &str = "-----BEGIN CERTIFICATE REQUEST-----";
     const END: &str = "-----END CERTIFICATE REQUEST-----";
