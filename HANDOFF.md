@@ -224,3 +224,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Updated the checksum fold to use `as_chunks::<2>().0.iter()`, preserving the existing behavior of summing complete 16-bit words and ignoring any trailing byte. This is a lint correction; it does not address the sustained-session interoperability risk described above.
 - The current code has not yet been validated by a fresh Desktop Core run. Review the new Linux and Windows CI results before proceeding.
 - Next stride remains an independent WireGuard peer sustained-session interoperability test covering timer updates and keepalive/rekey windows. Do not build production transport around BoringTun 0.7.1 until the reported regression is ruled out or resolved.
+
+
+## Latest continuation update — 2026-11-29 (Rustfmt follow-up)
+- Commit `abe460720174bc2561362983779dbb713ac5dc3b` replaced the Clippy-rejected constant-size `chunks_exact(2)` use with `as_chunks::<2>()`, but both Linux and Windows Desktop Core jobs then failed the formatting gate. CI's exact rustfmt output split the chain across lines and collapsed the fold closure to one line.
+- Applied the CI formatter's exact layout in `desktop/src/private_network.rs`. Clippy, tests and release builds were skipped in that run; the current correction still needs a fresh Desktop Core result.
