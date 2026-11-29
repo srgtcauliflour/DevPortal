@@ -24,7 +24,7 @@
 <script>
 const invoke=window.__TAURI__?.core?.invoke;
 const buttons=[...document.querySelectorAll("nav button")],views=[...document.querySelectorAll(".view")];
-for(const button of buttons)button.addEventListener("click",()=>{for(const item of buttons)item.removeAttribute("aria-current");button.setAttribute("aria-current","page");for(const view of views)view.classList.toggle("active",view.id===button.dataset.view);if(button.dataset.view==="accounts")loadAccounts();if(button.dataset.view==="inventory")loadAccounts();});
+for(const button of buttons)button.addEventListener("click",()=>{for(const item of buttons)item.removeAttribute("aria-current");button.setAttribute("aria-current","page");for(const view of views)view.classList.toggle("active",view.id===button.dataset.view);if(button.dataset.view==="accounts")loadAccounts();if(button.dataset.view==="inventory"||button.dataset.view==="certificates")loadAccounts();});
 const byId=id=>document.getElementById(id);
 function message(id,text,error=false){const node=byId(id);node.textContent=text;node.classList.toggle("error",error);}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}

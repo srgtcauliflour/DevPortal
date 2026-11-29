@@ -341,9 +341,10 @@ async fn issue_apple_certificate(
         .map_err(|_| "Apple created a certificate, but its public key did not match the selected local signing key. The certificate was not saved.".to_owned())?;
 
     let stored_certificate_id = format!(
-        "{}-{}",
+        "{}-{}-{}",
         signing_key_id,
-        certificate_type.as_str().to_ascii_lowercase()
+        certificate_type.as_str().to_ascii_lowercase(),
+        issued.id
     );
     vault
         .store_signing_certificate(&stored_certificate_id, &issued.certificate_der)
