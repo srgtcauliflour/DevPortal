@@ -11,8 +11,8 @@ The desktop product uses Tauri 2 + Rust. The Rust domain core is in this directo
 - Account metadata updates use same-directory atomic replacement to support repeated saves on Windows and Linux.
 - Desktop UI: multiple labelled Apple API connections and inventory counts/resource lists. The browser UI never receives the .p8 contents.
 - Unit tests cover JWT claims/signature, invalid credential metadata, pagination URL restrictions, Apple resource decoding, vault ID validation and fail-closed error mapping.
-- Implemented: local P-256 key generation and PKCS#10 CSR creation.
-- Not implemented: Apple certificate issuance/matching, P12 import/export, provisioning writes, CMS parsing or iPhone pairing.
+- Implemented in code: local P-256 key generation, PKCS#10 CSR creation, explicit iOS Development/Distribution certificate requests and X.509 P-256 key matching. CI and live Apple-account validation are pending.
+- Not implemented: P12 import/export, provisioning writes, CMS parsing or iPhone pairing.
 - Live Apple-account and interactive OS-vault session validation remain required. Installer packaging remains disabled.
 
 ## Requirements

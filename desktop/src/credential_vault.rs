@@ -9,6 +9,8 @@ use zeroize::Zeroizing;
 
 const SERVICE_NAME: &str = "org.devportal.desktop.apple-api";
 const SIGNING_SERVICE_NAME: &str = "org.devportal.desktop.signing-keys";
+const SIGNING_CSR_SERVICE_NAME: &str = "org.devportal.desktop.signing-csrs";
+const SIGNING_CERTIFICATE_SERVICE_NAME: &str = "org.devportal.desktop.signing-certificates";
 const MAX_SECRET_BYTES: usize = 64 * 1024;
 
 /// A credential vault backed only by the platform's native secure store.
@@ -60,6 +62,47 @@ impl CredentialVault {
             .map_err(map_keyring_error)
     }
 
+
+    /// Save the exact CSR associated with a generated signing key.
+    pub fn store_signing_csr(&self, key_id: &str, csr: &[u8]) -> Result<(), VaultError> {
+        validate_connection_id(key_id)?;
+        validate_secret(csr)?;
+        Entry::new(SIGNING_CSR_SERVICE_NAME, key_id)
+            .map_err(map_keyring_error)?
+            .set_secret(csr)
+            .map_err(map_keyring_error)
+    }
+
+    /// Load the CSR associated with a generated signing key.
+    pub fn load_signing_csr(&self, key_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+        validate_connection_id(key_id)?;
+        Entry::new(SIGNING_CSR_SERVICE_NAME, key_id)
+            .map_err(map_keyring_error)?
+            .get_secret()
+            .map(Zeroizing::new)
+            .map_err(map_keyring_error)
+    }
+
+    /// Save Apple's verified public certificate for later identity packaging.
+    pub fn store_signing_certificate(&self, certificate_id: &str, der: &[u8]) -> Result<(), VaultError> {
+        validate_connection_id(certificate_id)?;
+        validate_secret(der)?;
+        Entry::new(SIGNING_CERTIFICATE_SERVICE_NAME, certificate_id)
+            .map_err(map_keyring_error)?
+            .set_secret(der)
+            .map_err(map_keyring_error)
+    }
+
+    /// Load a previously verified Apple certificate.
+    pub fn load_signing_certificate(&self, certificate_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+        validate_connection_id(certificate_id)?;
+        Entry::new(SIGNING_CERTIFICATE_SERVICE_NAME, certificate_id)
+            .map_err(map_keyring_error)?
+            .get_secret()
+            .map(Zeroizing::new)
+            .map_err(map_keyring_error)
+    }
+
     /// Load key bytes into a zeroizing buffer. Callers should keep its lifetime short.
     pub fn load_api_key(&self, connection_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
         validate_connection_id(connection_id)?;
@@ -88,7 +131,7 @@ pub enum VaultError {
     StorageOperationFailed,
     #[error("The connection identifier is invalid.")]
     InvalidConnectionId,
-    #[error("The API private key is empty or exceeds the supported size.")]
+    #[error("The secret is empty or exceeds the supported size.")]
     InvalidSecret,
 }
 

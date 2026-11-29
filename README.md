@@ -4,7 +4,7 @@ Open-source, local-first Apple Developer account and signing manager.
 
 DevPortal has three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each communicates directly with Apple's supported services wherever technically possible. iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop apps now include native App Store Connect account import, OS credential-vault storage, multiple labelled connections, read-only inventory and local P-256 key / PKCS#10 CSR generation. Signing keys are stored separately in the native OS vault. The desktop account and CSR flows are implemented in Rust/Tauri but still need live Apple-account and interactive native-vault validation. Apple certificate issuance, P12 creation and pairing / P12 return-to-iPhone remain unimplemented.
+**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop apps now include native App Store Connect account import, OS credential-vault storage, multiple labelled connections, read-only inventory and local P-256 key / PKCS#10 CSR generation, explicit iOS Development/Distribution certificate requests and returned certificate-to-key matching. Signing keys, CSRs and verified public certificates are stored separately in the native OS vault. These new signing operations still need CI and live Apple-account validation. P12 creation and pairing / P12 return-to-iPhone remain unimplemented.
 
 ## Principles
 - Standalone clients; no mandatory PC server or vendor-hosted backend.
@@ -21,7 +21,7 @@ DevPortal has three independent clients: a native iPhone/iPad app, a Linux deskt
 | Linux | Tauri 2 app; native .p8 import, multi-account metadata, direct read-only inventory | Secret Service |
 | Windows | Tauri 2 app; native .p8 import, multi-account metadata, direct read-only inventory | Windows Credential Manager |
 
-Desktop account import uses a native file picker. The .p8 bytes are passed directly to Rust, validated as PKCS#8 P-256, then saved in the OS credential store. The web UI never receives the private key. Account labels, Issuer IDs and Key IDs are non-secret local metadata. Inventory requests are GET-only and go directly to Apple's API. The desktop UI does not yet support certificate creation, provisioning changes, P12 operations or pairing.
+Desktop account import uses a native file picker. The .p8 bytes are passed directly to Rust, validated as PKCS#8 P-256, then saved in the OS credential store. The web UI never receives the private key. Account labels, Issuer IDs and Key IDs are non-secret local metadata. Inventory requests are GET-only and go directly to Apple's API. The desktop UI can request iOS Development and iOS Distribution certificates after an explicit confirmation; it verifies the returned X.509 P-256 public key matches the locally stored private key before saving the certificate. Provisioning changes, P12 operations and pairing remain unimplemented.
 
 The iOS Actions workflow builds for Simulator only, not a signed installable IPA. Real-account Apple API validation and physical-device signing/install testing remain separate tasks. Native desktop vault use still needs interactive validation in real logged-in OS sessions.
 

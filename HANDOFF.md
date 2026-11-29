@@ -27,7 +27,9 @@ Implemented:
 - desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 credential validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirects disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors. Private PEM is zeroizing in memory.
 - desktop/src/credential_vault.rs: OS-native binary credential storage via Windows Credential Manager and Linux Secret Service; fixed service namespace; validated per-connection IDs; zeroizing read buffers; fail-closed behavior without plaintext fallback.
 - desktop/app/src-tauri/src/main.rs: native .p8 file picker, Rust-side key validation, credential-vault write, account metadata persistence, list/remove commands, read-only inventory and CSR-generation command.
-- desktop/src/signing.rs: P-256 software key generation and PKCS#10 CSR generation. Private key is zeroizing in memory and written only to a separate OS-vault namespace; only CSR and opaque key ID reach the UI.
+- desktop/src/signing.rs: P-256 software key generation, PKCS#10 CSR generation and X.509 certificate public-key matching. Private key is zeroizing in memory and written only to a separate OS-vault namespace; only CSR and opaque key ID reach the UI.
+- desktop/src/apple_api.rs: explicit POST `/v1/certificates` for IOS_DEVELOPMENT and IOS_DISTRIBUTION, sending the exact PEM CSR text and decoding bounded DER certificate content.
+- desktop/app/src-tauri/src/main.rs: explicit Apple certificate issue command loads the saved CSR, API key and signing key from native vaults; verifies returned certificate is P-256 and matches the selected private key; stores only verified certificate bytes in a separate native-vault namespace.
 - Account metadata uses same-directory temporary files and atomic persist/replace, with a regression test for repeated saves.
 - desktop/app/ui/index.html: multiple labelled account connections, secure import UI and read-only inventory view.
 - Account metadata is non-secret local app-data JSON; private API key bytes never enter the webview. File picker runs in a blocking task, import size is bounded at 64 KiB, max 50 accounts.
@@ -37,7 +39,7 @@ Implemented:
 Not yet verified:
 - Live Apple-account inventory using a user's real API key and suitable role.
 - Interactive Secret Service on a logged-in Linux D-Bus desktop and Credential Manager in a real Windows user session.
-- Apple certificate issuance/key matching, P12 import/export, CMS profile parsing and signing packages on desktop. Key generation and CSR generation are implemented but not yet CI-validated or Apple-account validated.
+- Desktop P-256 key/CSR and Apple certificate request/key-match implementation is present but awaits CI and live Apple-account validation. P12 import/export, CMS profile parsing and signing packages remain unimplemented.
 - QR/TLS pairing and artifact transfer; installer packaging/signing.
 - Full desktop/iPhone feature parity. Do not imply Apple API or native-vault live validation from compilation/unit tests.
 

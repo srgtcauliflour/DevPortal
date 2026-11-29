@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use devportal_core::{
-    apple_api::{AppleApiClient, AppleApiCredentials, AppleResource},
+    apple_api::{AppleApiClient, AppleApiCredentials, AppleCertificateType, AppleResource},
     credential_vault::{CredentialVault, VaultError},
-    signing::generate_p256_csr,
+    signing::{generate_p256_csr, verify_certificate_matches_key},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -261,12 +261,103 @@ async fn generate_signing_csr(label: String) -> Result<SigningCsrSummary, String
         let id = uuid::Uuid::new_v4().simple().to_string();
         let vault = CredentialVault::new().map_err(vault_error)?;
         vault.store_signing_key(&id, generated.private_key_pem.as_bytes()).map_err(vault_error)?;
+        if let Err(error) = vault.store_signing_csr(&id, generated.csr_pem.as_bytes()) {
+            let _ = vault.delete_signing_key(&id);
+            return Err(vault_error(error));
+        }
         Ok(SigningCsrSummary {
             signing_key_id: id,
             csr_pem: generated.csr_pem,
             algorithm: "ECDSA P-256 / SHA-256".to_owned(),
         })
     }).await.map_err(|_| "The signing-key generation task could not be completed.".to_owned())?
+}
+
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IssuedCertificateSummary {
+    signing_key_id: String,
+    apple_certificate_id: String,
+    certificate_type: String,
+    display_name: Option<String>,
+    serial_number: Option<String>,
+    expiration_date: Option<String>,
+    key_match_verified: bool,
+}
+
+#[tauri::command]
+async fn issue_apple_certificate(
+    app: AppHandle,
+    account_id: String,
+    signing_key_id: String,
+    certificate_type: String,
+) -> Result<IssuedCertificateSummary, String> {
+    if !safe_id(&account_id) || !safe_id(&signing_key_id) {
+        return Err("The selected account or signing-key identifier is invalid.".to_owned());
+    }
+    let certificate_type = match certificate_type.as_str() {
+        "IOS_DEVELOPMENT" => AppleCertificateType::IosDevelopment,
+        "IOS_DISTRIBUTION" => AppleCertificateType::IosDistribution,
+        _ => return Err("Choose a supported iOS certificate type.".to_owned()),
+    };
+    let accounts = load_accounts(&metadata_path(&app)?)?;
+    let record = accounts
+        .into_iter()
+        .find(|account| account.id == account_id)
+        .ok_or_else(|| "The selected Apple account no longer exists.".to_owned())?;
+
+    let vault = CredentialVault::new().map_err(vault_error)?;
+    let api_key = vault.load_api_key(&record.id).map_err(vault_error)?;
+    let api_key_pem = Zeroizing::new(
+        String::from_utf8(api_key.to_vec())
+            .map_err(|_| "The saved Apple API key is not valid UTF-8.".to_owned())?,
+    );
+    let signing_key = vault.load_signing_key(&signing_key_id).map_err(vault_error)?;
+    let signing_key_pem = Zeroizing::new(
+        String::from_utf8(signing_key.to_vec())
+            .map_err(|_| "The saved signing key is not valid UTF-8.".to_owned())?,
+    );
+    let csr = vault.load_signing_csr(&signing_key_id).map_err(vault_error)?;
+    let csr_pem = Zeroizing::new(
+        String::from_utf8(csr.to_vec())
+            .map_err(|_| "The saved certificate request is not valid UTF-8.".to_owned())?,
+    );
+
+    let credentials = AppleApiCredentials::new(
+        record.issuer_id,
+        record.key_id,
+        api_key_pem.as_str().to_owned(),
+    )
+    .map_err(|_| "The saved Apple API key is invalid. Re-import this connection.".to_owned())?;
+    let client = AppleApiClient::new(credentials)
+        .map_err(|_| "The Apple API client could not be initialised.".to_owned())?;
+    let issued = client
+        .create_certificate(csr_pem.as_str(), certificate_type)
+        .await
+        .map_err(|error| error.to_string())?;
+
+    verify_certificate_matches_key(&issued.certificate_der, signing_key_pem.as_str())
+        .map_err(|_| "Apple created a certificate, but its public key did not match the selected local signing key. The certificate was not saved.".to_owned())?;
+
+    let stored_certificate_id = format!(
+        "{}-{}",
+        signing_key_id,
+        certificate_type.as_str().to_ascii_lowercase()
+    );
+    vault
+        .store_signing_certificate(&stored_certificate_id, &issued.certificate_der)
+        .map_err(|_| "Apple issued the certificate and key matching passed, but the OS credential store could not save the certificate.".to_owned())?;
+
+    Ok(IssuedCertificateSummary {
+        signing_key_id,
+        apple_certificate_id: issued.id,
+        certificate_type: issued.certificate_type,
+        display_name: issued.display_name,
+        serial_number: issued.serial_number,
+        expiration_date: issued.expiration_date,
+        key_match_verified: true,
+    })
 }
 
 fn vault_error(error: VaultError) -> String {
@@ -292,7 +383,8 @@ fn main() {
             import_apple_account,
             refresh_team_inventory,
             remove_apple_account,
-            generate_signing_csr
+            generate_signing_csr,
+            issue_apple_certificate
         ])
         .run(tauri::generate_context!())
         .expect("failed to launch DevPortal desktop");

@@ -3,7 +3,7 @@
 //! Credentials and signing keys stay in process memory. This module never logs
 //! request headers, private keys, response bodies, or Apple error payloads.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine as _};
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
 use p256::pkcs8::DecodePrivateKey;
 use reqwest::{redirect::Policy, Client, StatusCode};
@@ -88,8 +88,68 @@ pub enum AppleApiError {
     UntrustedPagination,
     #[error("Apple API pagination exceeded the safety limit.")]
     PaginationLimit,
+    #[error("The stored certificate signing request is invalid.")]
+    InvalidCsr,
     #[error("Apple API network request failed.")]
     Network,
+}
+
+
+/// Certificate types supported by the desktop iOS signing workflow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppleCertificateType {
+    IosDevelopment,
+    IosDistribution,
+}
+
+impl AppleCertificateType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::IosDevelopment => "IOS_DEVELOPMENT",
+            Self::IosDistribution => "IOS_DISTRIBUTION",
+        }
+    }
+}
+
+/// Public certificate returned by Apple's certificate-creation endpoint.
+pub struct IssuedAppleCertificate {
+    pub id: String,
+    pub certificate_der: Vec<u8>,
+    pub display_name: Option<String>,
+    pub serial_number: Option<String>,
+    pub expiration_date: Option<String>,
+    pub certificate_type: String,
+}
+
+fn certificate_request_body(csr_pem: &str, certificate_type: AppleCertificateType) -> Value {
+    serde_json::json!({
+        "data": {
+            "type": "certificates",
+            "attributes": {
+                "certificateType": certificate_type.as_str(),
+                "csrContent": csr_pem
+            }
+        }
+    })
+}
+
+fn valid_csr_pem(csr_pem: &str) -> bool {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE REQUEST-----";
+    const END: &str = "-----END CERTIFICATE REQUEST-----";
+    if csr_pem.len() > 16 * 1024 || !csr_pem.starts_with(BEGIN) || !csr_pem.trim_end().ends_with(END) {
+        return false;
+    }
+    let Some(start) = csr_pem.find(BEGIN).map(|index| index + BEGIN.len()) else {
+        return false;
+    };
+    let Some(end) = csr_pem.rfind(END) else {
+        return false;
+    };
+    if end <= start {
+        return false;
+    }
+    let payload: String = csr_pem[start..end].chars().filter(|character| !character.is_whitespace()).collect();
+    !payload.is_empty() && STANDARD.decode(payload).is_ok()
 }
 
 pub struct AppleApiClient {
@@ -106,6 +166,62 @@ impl AppleApiClient {
             .build()
             .map_err(|_| AppleApiError::Network)?;
         Ok(Self { credentials, http })
+    }
+
+
+    /// Create an iOS signing certificate using a CSR generated and retained locally.
+    /// This is a production-changing Apple operation and is only called after explicit user action.
+    pub async fn create_certificate(
+        &self,
+        csr_pem: &str,
+        certificate_type: AppleCertificateType,
+    ) -> Result<IssuedAppleCertificate, AppleApiError> {
+        if !valid_csr_pem(csr_pem) {
+            return Err(AppleApiError::InvalidCsr);
+        }
+        let url = Url::parse(&format!("{APPLE_API_ORIGIN}/v1/certificates"))
+            .map_err(|_| AppleApiError::InvalidResponse)?;
+        validate_apple_url(&url)?;
+        let token = create_token(&self.credentials, unix_time()?)?;
+        let body = certificate_request_body(csr_pem, certificate_type);
+        let response = self
+            .http
+            .post(url)
+            .bearer_auth(token)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .header(reqwest::header::ACCEPT, "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|_| AppleApiError::Network)?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(AppleApiError::Http(status));
+        }
+        let value: Value = response.json().await.map_err(|_| AppleApiError::InvalidResponse)?;
+        let row = value.get("data").ok_or(AppleApiError::InvalidResponse)?;
+        let id = row.get("id").and_then(Value::as_str).ok_or(AppleApiError::InvalidResponse)?;
+        let attributes = row.get("attributes").ok_or(AppleApiError::InvalidResponse)?;
+        let content = attributes
+            .get("certificateContent")
+            .and_then(Value::as_str)
+            .ok_or(AppleApiError::InvalidResponse)?;
+        let certificate_der = STANDARD.decode(content).map_err(|_| AppleApiError::InvalidResponse)?;
+        if certificate_der.is_empty() || certificate_der.len() > 64 * 1024 {
+            return Err(AppleApiError::InvalidResponse);
+        }
+        Ok(IssuedAppleCertificate {
+            id: id.to_owned(),
+            certificate_der,
+            display_name: attributes.get("displayName").and_then(Value::as_str).map(str::to_owned),
+            serial_number: attributes.get("serialNumber").and_then(Value::as_str).map(str::to_owned),
+            expiration_date: attributes.get("expirationDate").and_then(Value::as_str).map(str::to_owned),
+            certificate_type: attributes
+                .get("certificateType")
+                .and_then(Value::as_str)
+                .unwrap_or(certificate_type.as_str())
+                .to_owned(),
+        })
     }
 
     /// Fetch the four read-only inventory collections supported by the iOS app.
@@ -282,6 +398,17 @@ mod tests {
         verifying_key
             .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
             .unwrap();
+    }
+
+    #[test]
+    fn certificate_request_keeps_pem_csr_text_unmodified() {
+        let csr = "-----BEGIN CERTIFICATE REQUEST-----\\nQUJDRA==\\n-----END CERTIFICATE REQUEST-----\\n";
+        let body = certificate_request_body(csr, AppleCertificateType::IosDevelopment);
+        assert_eq!(body["data"]["type"], "certificates");
+        assert_eq!(body["data"]["attributes"]["certificateType"], "IOS_DEVELOPMENT");
+        assert_eq!(body["data"]["attributes"]["csrContent"], csr);
+        assert!(valid_csr_pem(csr));
+        assert!(!valid_csr_pem("not a CSR"));
     }
 
     #[test]

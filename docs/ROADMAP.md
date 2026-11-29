@@ -37,7 +37,7 @@
 - [ ] Live Apple-account validation and interactive OS-vault session testing.
 - [ ] Multi-account editing/connection health, account permission diagnostics.
 - [x] Generate exportable P-256 software keys and PKCS#10 CSRs; keep private keys in a separate native OS-vault namespace.
-- [ ] Apple certificate issuance and certificate-to-key matching.
+- [x] Apple iOS Development/Distribution certificate issuance request and returned certificate-to-key matching (CI/live-account validation pending).
 - [ ] Password-protected P12 creation/import/export.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.
