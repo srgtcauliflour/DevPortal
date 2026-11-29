@@ -146,3 +146,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - CI correction: applied rustfmt's required module ordering, import grouping and line wrapping to the new TLS pairing core.
 
 - iOS project-generation correction: the local-network Info.plist setting was initially inserted as a literal escaped newline in project.yml. Replaced it with a real YAML line break so XcodeGen can parse the project.
+
+- iOS receiver navigation correction: added the new Receive P12 screen to the main workspace list; tightened one-time-token validation to explicit ASCII hexadecimal checks and made the NWConnection ready-state continuation one-shot.

@@ -38,7 +38,7 @@ enum P12HandoffClient {
         guard !host.isEmpty,
               port > 0,
               token.utf8.count == 32,
-              token.utf8.allSatisfy({ $0.isHexDigit }),
+              token.utf8.allSatisfy { byte in (48...57).contains(byte) || (65...70).contains(byte) || (97...102).contains(byte) },
               let expectedFingerprint = Data(hex: tlsFingerprintSHA256),
               expectedFingerprint.count == 32 else {
             throw HandoffError.invalidConnectionDetails
@@ -89,10 +89,13 @@ enum P12HandoffClient {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
+                    connection.stateUpdateHandler = nil
                     continuation.resume()
                 case .failed:
+                    connection.stateUpdateHandler = nil
                     continuation.resume(throwing: HandoffError.connectionFailed)
                 case .cancelled:
+                    connection.stateUpdateHandler = nil
                     continuation.resume(throwing: HandoffError.connectionFailed)
                 default:
                     break

@@ -20,6 +20,9 @@ struct ContentView: View {
                     NavigationLink { ProvisioningView() } label: {
                         Label("Provisioning Profiles", systemImage: "doc.badge.gearshape")
                     }
+                    NavigationLink { P12ReceiveView() } label: {
+                        Label("Receive P12 from Desktop", systemImage: "iphone.and.arrow.down.inward")
+                    }
                     NavigationLink { SigningPackageView() } label: {
                         Label("Signing Package Builder", systemImage: "shippingbox")
                     }
