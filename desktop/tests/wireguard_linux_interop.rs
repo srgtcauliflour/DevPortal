@@ -8,10 +8,9 @@ use boringtun::{
 use std::{
     fs::OpenOptions,
     io,
-    net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
+    net::{SocketAddr, UdpSocket},
     os::unix::fs::OpenOptionsExt,
     process::{Child, Command, ExitStatus, Output, Stdio},
-    thread,
     time::{Duration, Instant},
 };
 use uuid::Uuid;
@@ -52,7 +51,10 @@ impl ManagedChild {
     }
 
     fn finish(mut self) -> io::Result<Output> {
-        self.0.take().expect("child already consumed").wait_with_output()
+        self.0
+            .take()
+            .expect("child already consumed")
+            .wait_with_output()
     }
 }
 
@@ -84,7 +86,12 @@ fn ip(args: &[&str]) -> Vec<String> {
 }
 
 fn in_namespace(namespace: &str, args: &[&str]) -> Vec<String> {
-    let mut values = vec!["ip".to_owned(), "netns".to_owned(), "exec".to_owned(), namespace.to_owned()];
+    let mut values = vec![
+        "ip".to_owned(),
+        "netns".to_owned(),
+        "exec".to_owned(),
+        namespace.to_owned(),
+    ];
     values.extend(args.iter().map(|value| (*value).to_owned()));
     values
 }
@@ -113,14 +120,15 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
-    let desktop_public = PublicKey::from(&desktop_secret);
     let iphone_public = PublicKey::from(&iphone_secret);
 
     let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
     let mut key_options = OpenOptions::new();
     key_options.write(true).create_new(true).mode(0o600);
     std::io::Write::write_all(
-        &mut key_options.open(&network.key_file).expect("create protected test key"),
+        &mut key_options
+            .open(&network.key_file)
+            .expect("create protected test key"),
         key_contents.as_bytes(),
     )
     .expect("write protected test key");
@@ -193,14 +201,7 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     ));
     sudo(&in_namespace(
         &network.namespace,
-        &[
-            "ip",
-            "address",
-            "add",
-            "10.77.0.1/24",
-            "dev",
-            "wg0",
-        ],
+        &["ip", "address", "add", "10.77.0.1/24", "dev", "wg0"],
     ));
     sudo(&in_namespace(
         &network.namespace,
@@ -211,10 +212,11 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
 }
 
 fn checksum(bytes: &[u8]) -> u16 {
-    let mut sum = bytes
-        .chunks_exact(2)
-        .fold(0u32, |sum, word| sum + u16::from_be_bytes([word[0], word[1]]) as u32);
-    if let [last] = bytes.chunks_exact(2).remainder() {
+    let (words, remainder) = bytes.as_chunks::<2>();
+    let mut sum = words.iter().fold(0u32, |sum, word| {
+        sum + u16::from_be_bytes(*word) as u32
+    });
+    if let [last] = remainder {
         sum += u32::from(*last) << 8;
     }
     while sum >> 16 != 0 {
@@ -259,7 +261,9 @@ fn send_tunnel_result(
     match result {
         TunnResult::Done => Ok(false),
         TunnResult::WriteToNetwork(packet) => {
-            socket.send_to(packet, peer).map_err(|error| error.to_string())?;
+            socket
+                .send_to(packet, peer)
+                .map_err(|error| error.to_string())?;
             Ok(false)
         }
         TunnResult::WriteToTunnelV4(packet, _) => {
@@ -269,11 +273,17 @@ fn send_tunnel_result(
             let mut encrypted = vec![0u8; reply.len() + 128];
             match tunnel.encapsulate(&reply, &mut encrypted) {
                 TunnResult::WriteToNetwork(packet) => {
-                    socket.send_to(packet, peer).map_err(|error| error.to_string())?;
+                    socket
+                        .send_to(packet, peer)
+                        .map_err(|error| error.to_string())?;
                     Ok(true)
                 }
-                TunnResult::Err(error) => Err(format!("BoringTun failed to encrypt echo reply: {error:?}")),
-                other => Err(format!("unexpected echo reply encapsulation result: {other:?}")),
+                TunnResult::Err(error) => {
+                    Err(format!("BoringTun failed to encrypt echo reply: {error:?}"))
+                }
+                other => Err(format!(
+                    "unexpected echo reply encapsulation result: {other:?}"
+                )),
             }
         }
         TunnResult::WriteToTunnelV6(_, _) => Err("unexpected IPv6 packet in IPv4 test".to_owned()),
@@ -281,7 +291,11 @@ fn send_tunnel_result(
     }
 }
 
-fn send_timer_packet(tunnel: &mut Tunn, socket: &UdpSocket, peer: SocketAddr) -> Result<(), String> {
+fn send_timer_packet(
+    tunnel: &mut Tunn,
+    socket: &UdpSocket,
+    peer: SocketAddr,
+) -> Result<(), String> {
     let mut buffer = [0u8; 2048];
     if let TunnResult::WriteToNetwork(packet) = tunnel.update_timers(&mut buffer) {
         socket.send_to(packet, peer).map_err(|error| error.to_string())?;
@@ -298,27 +312,21 @@ fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
 
     let (_network, iphone_secret, desktop_secret) = create_test_network();
     let desktop_public = PublicKey::from(&desktop_secret);
-    let client_public = PublicKey::from(&iphone_secret);
     let peer: SocketAddr = format!("{PEER_ADDR}:{WG_PORT}").parse().unwrap();
     let socket = UdpSocket::bind(format!("{HOST_ADDR}:0")).expect("bind test UDP socket");
     socket
         .set_read_timeout(Some(Duration::from_millis(25)))
         .expect("set UDP receive timeout");
-    let mut tunnel = Tunn::new(
-        iphone_secret,
-        desktop_public,
-        None,
-        Some(25),
-        1,
-        None,
-    );
+    let mut tunnel = Tunn::new(iphone_secret, desktop_public, None, Some(25), 1, None);
 
     let mut handshake = [0u8; 2048];
     let initiation = match tunnel.format_handshake_initiation(&mut handshake, false) {
         TunnResult::WriteToNetwork(packet) => packet.to_vec(),
         other => panic!("could not create WireGuard handshake initiation: {other:?}"),
     };
-    socket.send_to(&initiation, peer).expect("send handshake initiation");
+    socket
+        .send_to(&initiation, peer)
+        .expect("send handshake initiation");
 
     let mut next_timer = Instant::now() + PACKET_INTERVAL;
     let handshake_deadline = Instant::now() + Duration::from_secs(15);
@@ -383,7 +391,11 @@ fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
         if let Some(status) = ping.try_wait().expect("poll ping process") {
             let output = ping.finish().expect("collect ping output");
             let text = String::from_utf8_lossy(&output.stdout);
-            assert!(status.success(), "ping failed: {text} {}", String::from_utf8_lossy(&output.stderr));
+            assert!(
+                status.success(),
+                "ping failed: {text} {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             let received = text
                 .split_whitespace()
                 .collect::<Vec<_>>()

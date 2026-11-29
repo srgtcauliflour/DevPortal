@@ -242,3 +242,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Desktop Core CI installs only `iproute2` and `wireguard-tools` on Ubuntu and opts into this privileged integration test. The Windows matrix continues running the platform-neutral BoringTun test suite; it does not claim independent WireGuard interoperability on Windows.
 - The upstream report remains open. A later issue comment describes an unsuccessful Linux reproduction over 100–150 seconds and notes gaps including macOS ARM, NAT, TCP/smoltcp, cookie load and runs past `REJECT_AFTER_TIME`. A passing Linux test narrows the risk but cannot disprove those untested cases: https://github.com/cloudflare/boringtun/issues/495#issuecomment-7052048278
 - Fresh CI is required before treating the Linux interop test as validated. Do not adopt BoringTun for production transport based on a passing Linux-only test; separately validate the iOS target and packet-flow integration, and document any remaining platform-specific risk.
+
+
+## Interop harness CI follow-up — 2026-11-29
+- Initial CI for commit `a879cc24d306ea4cc9500f5f1858418471ee1b0c` caught rustfmt differences in the new Linux integration test before Clippy or test execution. This follow-up applies the formatter output and removes unused test imports; the checksum helper uses `as_chunks::<2>()` to avoid the repository's strict Clippy lint.
+- Fresh Linux and Windows Desktop Core CI is required. The 190-second Linux kernel WireGuard session has not run yet.
