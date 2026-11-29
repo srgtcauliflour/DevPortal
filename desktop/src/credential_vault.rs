@@ -23,11 +23,7 @@ impl CredentialVault {
     }
 
     /// Save one App Store Connect .p8 private key under a local connection ID.
-    pub fn store_api_key(
-        &self,
-        connection_id: &str,
-        secret: &[u8],
-    ) -> Result<(), VaultError> {
+    pub fn store_api_key(&self, connection_id: &str, secret: &[u8]) -> Result<(), VaultError> {
         validate_connection_id(connection_id)?;
         validate_secret(secret)?;
         let entry = Entry::new(SERVICE_NAME, connection_id).map_err(map_keyring_error)?;
@@ -35,10 +31,7 @@ impl CredentialVault {
     }
 
     /// Load key bytes into a zeroizing buffer. Callers should keep its lifetime short.
-    pub fn load_api_key(
-        &self,
-        connection_id: &str,
-    ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+    pub fn load_api_key(&self, connection_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
         validate_connection_id(connection_id)?;
         let entry = Entry::new(SERVICE_NAME, connection_id).map_err(map_keyring_error)?;
         entry
@@ -106,7 +99,13 @@ mod tests {
     fn connection_ids_are_scoped_and_path_safe() {
         assert!(validate_connection_id("account-01_ABC").is_ok());
         let too_long = "x".repeat(129);
-        for invalid in ["", "../account", "account/name", "account\n", too_long.as_str()] {
+        for invalid in [
+            "",
+            "../account",
+            "account/name",
+            "account\n",
+            too_long.as_str(),
+        ] {
             assert_eq!(
                 validate_connection_id(invalid),
                 Err(VaultError::InvalidConnectionId)
@@ -126,7 +125,13 @@ mod tests {
 
     #[test]
     fn missing_native_store_is_not_replaced_with_plaintext_storage() {
-        assert_eq!(map_keyring_error(KeyringError::NoDefaultStore), VaultError::Unavailable);
-        assert_eq!(map_keyring_error(KeyringError::NoEntry), VaultError::CredentialNotFound);
+        assert_eq!(
+            map_keyring_error(KeyringError::NoDefaultStore),
+            VaultError::Unavailable
+        );
+        assert_eq!(
+            map_keyring_error(KeyringError::NoEntry),
+            VaultError::CredentialNotFound
+        );
     }
 }

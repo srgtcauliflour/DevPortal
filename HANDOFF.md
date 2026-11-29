@@ -4,7 +4,7 @@ Canonical pickup document. Read before changing code. Maintained for any AI assi
 
 Last updated: 2026-11-29
 Latest verified API-core commit 2bbbbe2aa6d00d9ae04e6a9152355229a59d3afe: Linux Rust core formatting, Clippy, tests and release build passed; Windows formatting, Clippy, tests and release build passed. iOS Simulator and handoff guard passed. Linux/Windows Tauri executable builds are still running for that commit.
-Current milestone: native OS credential-vault adapter added in commit 83b9a04; fresh CI validation is pending. A follow-up adjusts the overlength-ID test fixture to use a named String with a clear lifetime.
+Current milestone: native OS credential-vault adapter added in commit 83b9a04. Rustfmt identified four formatting differences; the current follow-up normalises method signatures and test assertions. Recheck full Linux/Windows CI.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -69,4 +69,4 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2bbbbe2 has full Rust core success on Linux and Windows and iOS Simulator/handoff guard success. The Tauri executable build is still running. This credential-vault commit must be verified separately before calling the desktop secure-storage milestone green.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2bbbbe2 has full Rust core success on Linux and Windows and iOS Simulator/handoff guard success. The credential-vault commit 83b9a04 failed the formatting gate only; this follow-up corrects formatting. Do not mark the vault milestone green until all tests and platform builds pass.
