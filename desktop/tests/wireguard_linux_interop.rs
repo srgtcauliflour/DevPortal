@@ -156,10 +156,12 @@ fn exchange_netlink(fd: i32, request: &[u8], sequence: u32) -> Result<Vec<Vec<u8
     let mut buffer = vec![0u8; 8192];
 
     while !acknowledged {
-        let received = recv(fd, &mut buffer, MsgFlags::empty()).map_err(|error| error.to_string())?;
+        let received =
+            recv(fd, &mut buffer, MsgFlags::empty()).map_err(|error| error.to_string())?;
         let mut offset = 0;
         while offset + 16 <= received {
-            let length = u32::from_le_bytes(buffer[offset..offset + 4].try_into().unwrap()) as usize;
+            let length =
+                u32::from_le_bytes(buffer[offset..offset + 4].try_into().unwrap()) as usize;
             if length < 16 || offset + length > received {
                 return Err("malformed generic-netlink response".to_owned());
             }
@@ -170,7 +172,8 @@ fn exchange_netlink(fd: i32, request: &[u8], sequence: u32) -> Result<Vec<Vec<u8
                 if length < 20 {
                     return Err("truncated generic-netlink acknowledgement".to_owned());
                 }
-                let error = i32::from_ne_bytes(buffer[offset + 16..offset + 20].try_into().unwrap());
+                let error =
+                    i32::from_ne_bytes(buffer[offset + 16..offset + 20].try_into().unwrap());
                 if error != 0 {
                     return Err(format!(
                         "generic-netlink request failed: {}",
@@ -246,7 +249,11 @@ fn configure_kernel_wireguard(
     interface_name.push(0);
     append_attr(&mut device, WGDEVICE_A_IFNAME, &interface_name);
     append_attr(&mut device, WGDEVICE_A_PRIVATE_KEY, private_key);
-    append_attr(&mut device, WGDEVICE_A_LISTEN_PORT, &listen_port.to_le_bytes());
+    append_attr(
+        &mut device,
+        WGDEVICE_A_LISTEN_PORT,
+        &listen_port.to_le_bytes(),
+    );
     append_nested_attr(&mut device, WGDEVICE_A_PEERS, &peers);
     let request = netlink_message(family_id, WG_CMD_SET_DEVICE, 1, 2, &device);
     exchange_netlink(fd.as_raw_fd(), &request, 2).map(|_| ())

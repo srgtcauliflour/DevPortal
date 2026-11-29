@@ -330,3 +330,7 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 - Corrected the family name terminator to an actual Rust NUL escape after reviewing the committed source representation. Awaiting CI.
+
+
+## Generic-netlink formatting correction — 2026-11-29
+- Commit `89a094efe5582e2fc7d690a396a1ab5b14ea56b4` reached Desktop Core formatting checks; rustfmt requested four line wraps in the new Linux netlink helper. Applied the exact formatter layout. Clippy and privileged test execution remain pending.
