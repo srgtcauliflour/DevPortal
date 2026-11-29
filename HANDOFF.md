@@ -348,3 +348,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Test-binary path correction — 2026-11-29
 - Commit `9d6bd2a5d532fbcf00dd4c110bc6c82484f47350` passed standard Linux and Windows checks, but the privileged step assumed Cargo's output lived under `desktop/target`; this runner places the target directory elsewhere. The test itself did not start.
 - Updated the workflow to ask Cargo for the test artifact path through its JSON compiler-artifact message, then execute that binary under sudo. The generic-netlink runtime test remains pending.
+
+
+## WireGuard generic-netlink attribute correction — 2026-11-29
+- Commit `647475804a198c1f4b2e23edc0a84006ca76a5c0` passed standard Linux/Windows checks and reached the root-run netlink request, where the kernel returned `EINVAL` during device configuration.
+- Compared the request against the Linux WireGuard UAPI enum and corrected `WGDEVICE_A_PEERS` from attribute 9 to 8. The 190-second session still needs a successful fresh run.
