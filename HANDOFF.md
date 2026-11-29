@@ -343,3 +343,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Privileged test invocation correction — 2026-11-29
 - The generic-netlink change passed formatting, Clippy, ordinary tests and release builds. CI then failed because running Cargo under sudo gave rustup a root home with no default toolchain.
 - The workflow now runs the already-built ignored integration-test binary directly under sudo. This keeps Cargo/rustup under the runner user and grants root only to the test process; the generic-netlink setup and sustained traffic are now the pending CI check.
+
+
+## Test-binary path correction — 2026-11-29
+- Commit `9d6bd2a5d532fbcf00dd4c110bc6c82484f47350` passed standard Linux and Windows checks, but the privileged step assumed Cargo's output lived under `desktop/target`; this runner places the target directory elsewhere. The test itself did not start.
+- Updated the workflow to ask Cargo for the test artifact path through its JSON compiler-artifact message, then execute that binary under sudo. The generic-netlink runtime test remains pending.
