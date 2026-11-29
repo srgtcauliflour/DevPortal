@@ -288,3 +288,6 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - The `/tmp` key-file attempt in commit `79a2b7b6c2a87a44f0b36a2fc40370841118498c` still failed with `fopen: Permission denied` inside `ip netns exec`; formatting, Clippy and 23 core tests passed, but no handshake ran.
 - Simplified the harness to create a uniquely named kernel WireGuard interface directly in the isolated GitHub Actions runner namespace. This removes the extra mount namespace that blocked key reads while still testing BoringTun against Linux kernel WireGuard over real UDP.
 - The 190-second ping now routes through that kernel interface, and the ephemeral key is removed during cleanup. Fresh CI must confirm setup and sustained traffic before this is considered an interoperability result.
+
+
+- Follow-up review caught and corrected an escaped-newline typo in the transient key writer. The host-namespace harness commit is `761c0e3dee564fd4ff25b45af4d0895b6094c944`; the corrected key-file content is included in this follow-up.

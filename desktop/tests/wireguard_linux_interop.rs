@@ -105,7 +105,7 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
 
-    let key_contents = format!("{}\\n", STANDARD.encode(desktop_secret.to_bytes()));
+    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
     let mut key_options = OpenOptions::new();
     key_options.write(true).create_new(true).mode(0o644);
     std::io::Write::write_all(
