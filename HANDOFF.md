@@ -97,3 +97,6 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 ## Certificate readback compile correction — 2026-11-29
 - Commit `224126f0` added the missing `certificate_read_url` helper and passed formatting. Linux Clippy then caught that the POST request consumed the JWT String before the follow-up GET reused it.
 - This commit borrows the JWT for the POST request so the same short-lived token can authorize the certificate readback GET. No token is logged or exposed to the UI. Fresh Linux/Windows CI is required.
+
+## JWT ownership correction — 2026-11-29
+- Commit `1760cb34` added the certificate readback helper. Linux Clippy found the POST request still moved the JWT String, despite the GET request borrowing it. This commit changes both POST and GET request builders to borrow the same short-lived token. CI must be rerun.

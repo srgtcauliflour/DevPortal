@@ -214,7 +214,7 @@ impl AppleApiClient {
         let response = self
             .http
             .post(url)
-            .bearer_auth(token)
+            .bearer_auth(&token)
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .header(reqwest::header::ACCEPT, "application/json")
             .json(&body)
