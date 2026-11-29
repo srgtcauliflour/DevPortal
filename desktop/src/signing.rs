@@ -25,7 +25,8 @@ pub fn generate_p256_csr(label: &str) -> Result<GeneratedSigningRequest, Signing
 
     let key_pair =
         KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|_| SigningError::KeyGeneration)?;
-    let mut params = CertificateParams::new(Vec::<String>::new());
+    let mut params = CertificateParams::new(Vec::<String>::new())
+        .map_err(|_| SigningError::CsrGeneration)?;
     let mut subject = DistinguishedName::new();
     subject.push(DnType::CommonName, label);
     params.distinguished_name = subject;
