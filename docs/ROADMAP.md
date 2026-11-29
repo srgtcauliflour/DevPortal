@@ -30,9 +30,9 @@
 - [x] P12 task lifecycle with validation-before-completion.
 - [x] Tauri 2 shell with local navigation.
 - [x] Linux and Windows executable build workflow.
-- [x] Rust App Store Connect ES256 authentication and read-only inventory client (library tested; not yet connected to UI or OS vault).
-- [ ] Installer packaging and release signing.
-- [ ] Multi-account/team UI, Tauri commands and OS-native credential vault.
+- [x] Rust App Store Connect ES256 authentication and read-only inventory client (library tested; not yet connected to UI or live account).
+- [x] Native Secret Service / Windows Credential Manager adapter (library tested; interactive desktop-session validation pending).
+- [ ] Multi-account/team UI and secure Tauri command wiring.
 - [ ] Key generation, CSR, certificate issuance/matching and P12 import/export.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.

@@ -3,7 +3,8 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest CI commit 7d328880104449c3e87ab717003d02e2f29e3ffb: handoff guard passed; Rust core format check still identified three formatting differences in existing test assertions. The follow-up normalises those lines and removes an unused constant before compilation/lint/test results are evaluated.
+Latest verified API-core commit 2bbbbe2aa6d00d9ae04e6a9152355229a59d3afe: Linux Rust core formatting, Clippy, tests and release build passed; Windows formatting, Clippy, tests and release build passed. iOS Simulator and handoff guard passed. Linux/Windows Tauri executable builds are still running for that commit.
+Current milestone: native OS credential-vault adapter added in this commit; fresh CI validation is pending.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -25,17 +26,18 @@ Not yet verified or implemented: real Apple-account validation; CMS profile pars
 Implemented:
 - Rust domain core in desktop/src/lib.rs, safe task IDs and P12 lifecycle state machine requiring iPhone validation before completion.
 - desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 PEM validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirect disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors.
-- Unit tests for JWT header/claims and raw 64-byte ES256 signature verification, invalid credential metadata, pagination allowlist and Apple resource decoding.
+- desktop/src/credential_vault.rs: OS-native binary credential storage via Windows Credential Manager and Linux Secret Service; fixed service namespace; validated per-connection IDs; zeroizing read buffers; fail-closed behavior without plaintext fallback.
+- Unit tests for JWT claims/signature, invalid credential metadata, pagination allowlist, Apple resource decoding, vault identifier/size validation and fail-closed error mapping.
 - Tauri 2 shell with local static UI and navigation.
-- Linux and Windows desktop executable CI builds passed on 18d7479; API milestone is awaiting full compile/test verification.
+- Linux and Windows Rust core formatting, Clippy, tests and release builds passed on commit 2bbbbe2. iOS Simulator and handoff guard passed. Tauri executable builds are pending.
 
 Not implemented:
-- Desktop account/team management UI and Tauri commands wiring the API client.
-- Linux Secret Service or Windows Credential Manager integration.
+- Desktop account/team management UI and Tauri commands wiring the API client and vault.
+- Interactive validation of Secret Service under a logged-in Linux D-Bus session and Windows Credential Manager in a user session.
 - Key/CSR/certificate workflows; P12 import/export; CMS profile parser; signing package engine.
 - QR/TLS pairing and artifact transfer; installer packaging/signing.
 - Real Apple-account API validation. Library unit tests do not prove credentials or live Apple access.
-- Do not put .p8 material in browser storage or logs. Credentials currently exist only as an in-memory Rust type; no persistence/UI exists.
+- Do not put .p8 material in browser storage or logs. Credential vault is a Rust library capability only; UI has no access yet.
 
 ## Pairing specification
 docs/PAIRING-PROTOCOL.md is design only: user-started listener, short-lived QR pairing, TLS 1.3, pinned peer identity, per-task approval, bounded chunk transfer, digest checks, cancellation, P12 return and iPhone-side validation. No transport is implemented.
@@ -47,6 +49,7 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 - apps/ios: native SwiftUI app.
 - desktop/src/lib.rs: Rust domain core and public module exports.
 - desktop/src/apple_api.rs: Apple JWT and read-only inventory client.
+- desktop/src/credential_vault.rs: native OS secure credential store adapter.
 - desktop/app: Tauri desktop shell.
 - .github/workflows/ios-build.yml: Simulator build, not IPA.
 - .github/workflows/desktop-core.yml: Rust core checks.
@@ -56,15 +59,14 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Verify the Apple API client compiles, formats, lints and passes tests on Linux and Windows.
-2. Add OS-native credential vault adapters (Linux Secret Service, Windows Credential Manager), with fail-closed behavior and no plaintext fallback.
-3. Add secure Tauri commands and native account UI for multi-account connections; import .p8 only through a native file picker into OS vault, and call read-only inventory.
-4. Add desktop key/CSR/certificate and interoperable password-protected P12 workflows.
-5. Implement CMS profile parser/validator and complete signing packages.
-6. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
-7. Add installer packaging, signing, SBOM, threat-model review and release hardening.
+1. Verify keyring 4.2.0 and native vault adapter across Linux/Windows CI; fix all compile, lint and test issues.
+2. Add secure Tauri commands and native account UI for multi-account connections; import .p8 only through a native file picker into the OS vault, then call read-only inventory.
+3. Add desktop key/CSR/certificate and interoperable password-protected P12 workflows.
+4. Implement CMS profile parser/validator and complete signing packages.
+5. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
+6. Add installer packaging, signing, SBOM, threat-model review and release hardening.
 
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 522c453 added the desktop API client; commit 7d32888 formatted the new module and changed credential error tests to avoid Debug/PartialEq on secret-bearing values. Rustfmt then flagged three compact assertions in lib.rs; the current follow-up fixes them and removes an unused constant. Recheck latest Actions before reporting.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2bbbbe2 has full Rust core success on Linux and Windows and iOS Simulator/handoff guard success. The Tauri executable build is still running. This credential-vault commit must be verified separately before calling the desktop secure-storage milestone green.

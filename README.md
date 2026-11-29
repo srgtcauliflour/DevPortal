@@ -4,7 +4,7 @@ Open-source, local-first Apple Developer account and signing manager.
 
 DevPortal has three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each communicates directly with Apple's supported services wherever technically possible. iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop executables both build successfully. The Rust desktop core now contains a tested, direct read-only App Store Connect API client for devices, certificates, profiles and Bundle IDs. The desktop UI is still a shell: account UI, OS credential vault and Tauri command wiring are not yet connected. Pairing and P12 return-to-iPhone remain specified but unimplemented.
+**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop executables build successfully. The Rust desktop core now includes a tested, direct read-only App Store Connect API client and a native OS credential-vault adapter (Windows Credential Manager / Linux Secret Service). These are library capabilities; the desktop UI and Tauri commands are not connected to them yet. Pairing and P12 return-to-iPhone remain specified but unimplemented.
 
 ## Principles
 - Standalone clients; no mandatory PC server or vendor-hosted backend.
@@ -15,16 +15,16 @@ DevPortal has three independent clients: a native iPhone/iPad app, a Linux deskt
 - Apache-2.0 licensed.
 
 ## Platforms
-| Client | Current implementation | Secure storage target |
+| Client | Current implementation | Secure storage |
 |---|---|---|
 | iPhone/iPad | SwiftUI app; account connections, inventory, CSR/certificate flows, P12 import, provisioning profiles and ZIP builder | iOS device-only Keychain |
-| Linux | Tauri 2 shell, Rust domain core, direct read-only Apple API client | Secret Service (planned) |
-| Windows | Tauri 2 shell, Rust domain core, direct read-only Apple API client | Windows Credential Manager (planned) |
+| Linux | Tauri 2 shell, Rust domain core, direct read-only Apple API client and Secret Service vault adapter | Secret Service |
+| Windows | Tauri 2 shell, Rust domain core, direct read-only Apple API client and Credential Manager vault adapter | Windows Credential Manager |
 
-The iOS Actions workflow builds for Simulator only, not a signed installable IPA. Real-account Apple API validation and physical-device signing/install testing remain separate tasks.
+The iOS Actions workflow builds for Simulator only, not a signed installable IPA. Real-account Apple API validation and physical-device signing/install testing remain separate tasks. Native desktop vault use still needs interactive validation in a real logged-in OS session.
 
 ## Desktop
-The desktop shell uses Tauri 2, a Rust service/domain layer and local frontend assets. The Rust library can authenticate directly to Apple's API and read four inventory collections. The client is not yet wired to the UI or a secure OS credential vault. See desktop/README.md and docs/decisions/0001-tauri-desktop-shell.md.
+The desktop shell uses Tauri 2, a Rust service/domain layer and local frontend assets. The Rust library can authenticate directly to Apple's API and read four inventory collections. It also provides OS-native binary credential storage with no plaintext fallback. Neither capability is yet wired to the desktop UI or Tauri commands. See desktop/README.md and docs/decisions/0001-tauri-desktop-shell.md.
 
 ## Certificates, P12 and provisioning
 iPhone can generate an exportable P-256 software key and CSR, request supported Apple certificates, verify the returned certificate against the local key, import password-protected P12 identities and create Development/Ad Hoc profiles through App Store Connect API. It can package an imported P12 and saved profile into a ZIP.
