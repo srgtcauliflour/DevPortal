@@ -135,3 +135,10 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 
 - Wired the desktop Tauri UI to the one-shot handoff core. After explicit confirmation, the native command recreates and strictly validates the P12, starts the TLS 1.3 listener and returns only host candidates, port, one-time token, TLS fingerprint and expected Apple certificate fingerprint. The P12 bytes stay inside the Rust task and are sent directly to the connected phone. The UI never receives the P12.
 - Desktop listener is limited to one connection, a three-minute expiry and a one-time token. iPhone client and end-to-end testing are still pending.
+
+
+## iPhone direct P12 receiver — 2026-11-29
+- Added an iOS Network.framework receiver that requires TLS 1.3 and pins the desktop's ephemeral TLS certificate by SHA-256 fingerprint supplied out-of-band.
+- The iPhone sends the 32-character one-time token, reads the bounded transfer header and P12 bytes, verifies the P12 SHA-256 digest, then imports via Security.framework. It independently verifies the P12's P-256 key/certificate match and compares the Apple certificate fingerprint from the authenticated transfer header before storing the original P12 in device-only Keychain.
+- Added a Receive P12 screen with manual host/port/token/TLS-fingerprint entry and the existing P12 password prompt. The P12 password is not transferred to desktop and is cleared after the attempt. Added the iOS local-network usage description.
+- This first pairing UX is manual rather than QR-based. Simulator CI validates compilation only; local-network permission, pinned TLS handshake and actual iPhone Keychain persistence still require physical-device testing.
