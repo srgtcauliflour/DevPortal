@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. The first key/CSR CI attempt exposed an rcgen API mismatch: CertificateParams::new returns Result in rcgen 0.13.2. This is now handled. The next CI run also flagged a rustfmt-only line-wrap difference, which is corrected in this commit; fresh Linux/Windows core and desktop builds are pending.
+Latest fully green commit: f29b59269f21fc3294b7660d123eca37416cbfae. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Current main adds Apple certificate issuance and X.509 P-256 key matching; its CI is being rerun after formatting, import and handoff-guard corrections.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -26,7 +26,7 @@ Implemented:
 - Rust domain core in desktop/src/lib.rs, safe task IDs and P12 lifecycle state machine requiring iPhone validation before completion.
 - desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 credential validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirects disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors. Private PEM is zeroizing in memory.
 - desktop/src/credential_vault.rs: OS-native binary credential storage via Windows Credential Manager and Linux Secret Service; fixed service namespace; validated per-connection IDs; zeroizing read buffers; fail-closed behavior without plaintext fallback.
-- desktop/app/src-tauri/src/main.rs: native .p8 file picker, Rust-side key validation, credential-vault write, account metadata persistence, list/remove commands, read-only inventory and CSR-generation command.
+- desktop/app/src-tauri/src/main.rs: native .p8 file picker, Rust-side key validation, credential-vault write, account metadata persistence, list/remove commands, read-only inventory, CSR generation and explicit Apple certificate issuance with returned key-match verification.
 - desktop/src/signing.rs: P-256 software key generation, PKCS#10 CSR generation and X.509 certificate public-key matching. Private key is zeroizing in memory and written only to a separate OS-vault namespace; only CSR and opaque key ID reach the UI.
 - desktop/src/apple_api.rs: explicit POST `/v1/certificates` for IOS_DEVELOPMENT and IOS_DISTRIBUTION, sending the exact PEM CSR text and decoding bounded DER certificate content.
 - desktop/app/src-tauri/src/main.rs: explicit Apple certificate issue command loads the saved CSR, API key and signing key from native vaults; verifies returned certificate is P-256 and matches the selected private key; stores only verified certificate bytes in a separate native-vault namespace keyed by signing-key ID, certificate type and Apple certificate ID so repeated issuance does not overwrite an earlier local certificate.
@@ -34,7 +34,7 @@ Implemented:
 - desktop/app/ui/index.html: multiple labelled account connections, secure import UI and read-only inventory view.
 - Account metadata is non-secret local app-data JSON; private API key bytes never enter the webview. File picker runs in a blocking task, import size is bounded at 64 KiB, max 50 accounts.
 - Tauri capability remains core:default only; no frontend filesystem, shell or broad network permissions.
-- Baseline commit 2b6dc53 passed all four workflows before the key/CSR milestone. The key/CSR milestone's initial CI failed in both platforms because rcgen 0.13.2 returns Result from CertificateParams::new; the API fix and formatting correction are committed; the new CI run must pass before this milestone is called green.
+- Commit f29b592 passed all four workflows. The certificate milestone then exposed rustfmt changes, an incorrect X.509 PublicKey import path and an unused import. Commit d78c1a3 fixed formatting but its handoff guard failed because the canonical file was not changed in that push. The follow-up handoff update also did not modify the file due to a stale text replacement. Commit f9cf3ef fixes the X.509 imports; this commit now updates the canonical handoff explicitly. Fresh CI for f9cf3ef and this handoff correction must pass before the certificate milestone is called green.
 
 Not yet verified:
 - Live Apple-account inventory using a user's real API key and suitable role.
@@ -72,9 +72,9 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Re-run and pass the desktop key/CSR milestone on Linux/Windows CI after correcting rcgen 0.13.2 CertificateParams::new handling.
-2. Perform real Apple-account inventory and native-vault session tests with user-supplied credentials.
-3. Add Apple certificate issuance, certificate-to-key matching and password-protected P12 creation/import/export.
+1. Pass CI for the desktop Apple certificate request/key-match milestone on Linux and Windows.
+2. Perform live Apple-account inventory and certificate issuance tests with user-supplied credentials; validate native vault behavior in real logged-in Linux and Windows sessions.
+3. Add password-protected P12 creation/import/export using the verified local key and certificate.
 4. Implement CMS profile parser/validator and complete signing packages.
 5. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
 6. Add installer packaging, signing, SBOM, threat-model review and release hardening.
@@ -82,4 +82,4 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. On commit 1184814f, iOS Simulator and handoff enforcement passed; Desktop Core and Desktop App failed on both OSes due to rcgen CertificateParams::new Result handling. Commit 5289281 corrected the API use; its Linux core run then found only a rustfmt line-wrap difference. This commit applies rustfmt's exact wrap. Await fresh workflows before marking the milestone green.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit f29b592 passed all four workflows. Commit 2415c47 introduced Apple certificate request and matching but failed Rust formatting. Commit aa5d170 preserved certificates by Apple certificate ID and fixed the certificate selector. Commit d78c1a3 applied rustfmt, but handoff enforcement failed because HANDOFF.md was not included in that push. Commit e0630f5 repeated that guard failure because the attempted text replacement left the file unchanged. Commit f9cf3ef fixes the X.509 PublicKey import path and removes an unused import. This commit explicitly updates HANDOFF.md. Do not mark certificate issuance green until all current Linux/Windows and iOS workflows pass.
