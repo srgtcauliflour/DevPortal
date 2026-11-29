@@ -11,18 +11,33 @@ mod tests {
     };
     use std::net::Ipv4Addr;
 
-    fn ipv4_udp_packet(source: Ipv4Addr, destination: Ipv4Addr, marker: u8) -> Vec<u8> {
-        let mut packet = vec![0u8; 28];
+    fn ipv4_header_checksum(header: &[u8]) -> u16 {
+        let sum = header.chunks_exact(2).fold(0u32, |sum, word| {
+            sum + u16::from_be_bytes([word[0], word[1]]) as u32
+        });
+        let folded = (sum & 0xffff) + (sum >> 16);
+        !((folded & 0xffff) as u16)
+    }
+
+    fn ipv4_udp_packet(source: Ipv4Addr, destination: Ipv4Addr, marker: u32) -> Vec<u8> {
+        // IPv4 header (20) + UDP header (8) + four bytes of payload.
+        let mut packet = vec![0u8; 32];
         packet[0] = 0x45; // IPv4, 20-byte header.
-        packet[2..4].copy_from_slice(&(packet.len() as u16).to_be_bytes());
+        let total_len = packet.len() as u16;
+        packet[2..4].copy_from_slice(&total_len.to_be_bytes());
         packet[8] = 64; // TTL.
         packet[9] = 17; // UDP.
         packet[12..16].copy_from_slice(&source.octets());
         packet[16..20].copy_from_slice(&destination.octets());
+        let checksum = ipv4_header_checksum(&packet[..20]);
+        packet[10..12].copy_from_slice(&checksum.to_be_bytes());
+
         packet[20..22].copy_from_slice(&1234u16.to_be_bytes());
         packet[22..24].copy_from_slice(&4321u16.to_be_bytes());
-        packet[24..26].copy_from_slice(&8u16.to_be_bytes());
-        packet[26] = marker;
+        packet[24..26].copy_from_slice(&12u16.to_be_bytes());
+        // A zero UDP checksum is valid for IPv4. Preserve a non-empty payload
+        // so the test proves application data, not just an empty UDP datagram.
+        packet[28..32].copy_from_slice(&marker.to_be_bytes());
         packet
     }
 
@@ -62,7 +77,7 @@ mod tests {
         let iphone_packet = ipv4_udp_packet(
             Ipv4Addr::new(10, 77, 0, 2),
             Ipv4Addr::new(10, 77, 0, 1),
-            0xA5,
+            0xA5A5_0101,
         );
         let mut encrypted_buffer = [0u8; 256];
         let encrypted = match iphone_peer.encapsulate(&iphone_packet, &mut encrypted_buffer) {
@@ -83,7 +98,7 @@ mod tests {
         let desktop_packet = ipv4_udp_packet(
             Ipv4Addr::new(10, 77, 0, 1),
             Ipv4Addr::new(10, 77, 0, 2),
-            0x5A,
+            0x5A5A_0202,
         );
         let mut encrypted_buffer = [0u8; 256];
         let encrypted = match desktop_peer.encapsulate(&desktop_packet, &mut encrypted_buffer) {
