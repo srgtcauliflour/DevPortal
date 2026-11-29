@@ -210,6 +210,7 @@ struct ProvisioningView: View {
                                             deviceIDs: Array(selectedDeviceIDs))
             createdProfile = profile
             try profileStore.add(profile, accountID: connection.id, bundleID: selectedBundleID,
+                                 bundleIdentifier: options.bundleIDs.first(where: { $0.id == selectedBundleID })?.detail ?? selectedBundleID,
                                  certificateIDs: Array(selectedCertificateIDs),
                                  deviceIDs: Array(selectedDeviceIDs))
             infoMessage = "Apple created the profile and DevPortal saved its signed data securely on this iPhone."

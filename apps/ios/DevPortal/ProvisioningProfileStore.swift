@@ -9,6 +9,7 @@ struct ProvisioningProfileRecord: Codable, Identifiable {
     let profileType: String
     let profileUUID: String?
     let bundleID: String
+    let bundleIdentifier: String
     let certificateIDs: [String]
     let deviceIDs: [String]
     let expirationDate: Date?
@@ -32,7 +33,8 @@ final class ProvisioningProfileStore: ObservableObject {
         let record = ProvisioningProfileRecord(
             id: localID, appleProfileID: profile.id, accountID: accountID,
             name: profile.name, profileType: profile.profileType, profileUUID: profile.uuid,
-            bundleID: bundleID, certificateIDs: certificateIDs, deviceIDs: deviceIDs,
+            bundleID: bundleID, bundleIdentifier: bundleIdentifier,
+            certificateIDs: certificateIDs, deviceIDs: deviceIDs,
             expirationDate: profile.expirationDate, createdAt: Date()
         )
         records.insert(record, at: 0)

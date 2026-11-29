@@ -20,6 +20,9 @@ struct ContentView: View {
                     NavigationLink { ProvisioningView() } label: {
                         Label("Provisioning Profiles", systemImage: "doc.badge.gearshape")
                     }
+                    NavigationLink { SigningPackageView() } label: {
+                        Label("Signing Package Builder", systemImage: "shippingbox")
+                    }
                 } header: { Text("Workspace") }
 
                 Section("Standalone operation") {

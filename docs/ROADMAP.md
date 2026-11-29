@@ -33,10 +33,11 @@
 - [x] Retrieve and export the returned .mobileprovision file.
 - [x] Persist profile metadata and signed profile bytes in device-only Keychain.
 - [x] Retain App ID, certificate and device associations for each saved profile.
-- [ ] Parse CMS-signed profile payload and validate expiry, App ID and device coverage.
+- [ ] Parse CMS-signed profile payload and validate embedded App ID and device coverage.
 - [ ] Real-account validation of profile creation and installability.
-- [ ] ZIP package builder; manifest contains no passwords.
-- [ ] Expiration and device coverage checks.
+- [x] Build ZIP package with password-protected P12, profile and password-free manifest.
+- [x] Check profile expiry and registered-device association before packaging.
+- [x] Verify the P12 certificate fingerprint against the certificates selected for the profile.
 
 ## M4 — Device and identifier management
 - [ ] Register/list/update device status.

@@ -83,7 +83,7 @@ struct AppStoreConnectClient {
         async let devices = fetchRecords(path: "/v1/devices?limit=200", titleKeys: ["name", "udid"], detailKeys: ["platform", "status", "deviceClass"])
         async let certificates = fetchRecords(path: "/v1/certificates?limit=200", titleKeys: ["displayName", "certificateType", "serialNumber"], detailKeys: ["expirationDate", "certificateType"])
         async let profiles = fetchRecords(path: "/v1/profiles?limit=200", titleKeys: ["name", "profileType"], detailKeys: ["expirationDate", "profileState"])
-        async let bundleIDs = fetchRecords(path: "/v1/bundleIds?limit=200", titleKeys: ["name", "identifier"], detailKeys: ["identifier", "platform"])
+        async let bundleIDs = fetchRecords(path: "/v1/bundleIds?limit=200", titleKeys: ["name", "identifier"], detailKeys: ["identifier"])
         return try await TeamInventory(devices: devices, certificates: certificates, profiles: profiles, bundleIDs: bundleIDs)
     }
 
@@ -138,7 +138,7 @@ struct AppStoreConnectClient {
 
     func fetchProvisioningOptions() async throws -> ProvisioningOptions {
         async let bundleIDs = fetchSelectableRecords(path: "/v1/bundleIds?limit=200", type: "bundleIds",
-                                                     titleKeys: ["name", "identifier"], detailKeys: ["identifier", "platform"])
+                                                     titleKeys: ["name", "identifier"], detailKeys: ["identifier"])
         async let certificates = fetchSelectableRecords(path: "/v1/certificates?limit=200", type: "certificates",
                                                          titleKeys: ["displayName", "name", "certificateType"],
                                                          detailKeys: ["certificateType", "expirationDate"])
@@ -191,6 +191,27 @@ struct AppStoreConnectClient {
             expirationDate: (attrs["expirationDate"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
             data: profileData
         )
+    }
+
+    func fetchCertificateDER(id: String) async throws -> Data {
+        let path = "/v1/certificates/" + id
+        var request = URLRequest(url: URL(string: "https://api.appstoreconnect.apple.com" + path)!)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \\(try token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AppStoreConnectError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw AppStoreConnectError.http(http.statusCode, Self.appleErrorMessage(data))
+        }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let row = json["data"] as? [String: Any],
+              let attributes = row["attributes"] as? [String: Any],
+              let content = attributes["certificateContent"] as? String,
+              let der = Data(base64Encoded: content) else {
+            throw AppStoreConnectError.invalidResponse
+        }
+        return der
     }
 
     private func fetchSelectableRecords(path: String, type: String, titleKeys: [String],
