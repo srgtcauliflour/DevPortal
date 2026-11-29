@@ -53,3 +53,16 @@
 
 ## M7 — Release quality
 - [ ] Shared API models, security review, interoperability tests, signed releases, SBOM and accessibility.
+
+
+## M6.5 — Packaged DevPortal Private Network (design approved; implementation not started)
+- [x] Define no-relay remote-access requirements, platform constraints, overlay scope and failure modes.
+- [x] Specify bundled iOS Network Extension and Linux/Windows tunnel integration.
+- [ ] Validate a pinned WireGuard-compatible Rust engine on all targets and prove desktop peer/server role.
+- [ ] Build Linux TUN adapter and narrowly scoped privileged helper/service.
+- [ ] Bundle Windows signed virtual adapter/driver and elevated installer flow.
+- [ ] Add iOS Packet Tunnel Provider extension, entitlement and scoped DevPortal route.
+- [ ] Add device pairing, peer keys, QR/short-auth verification, peer revocation and lifecycle UI.
+- [ ] Add explicit public endpoint/router mapping setup and reachability diagnostics.
+- [ ] Transfer P12 over the overlay with existing app-level task authorization and validation.
+- [ ] Validate remote cellular-to-desktop transfer on physical iPhone and test CGNAT/blocked-UDP failure cases.

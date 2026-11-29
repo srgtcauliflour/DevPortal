@@ -41,7 +41,7 @@ Desktop retains its key copy only if the user explicitly chooses to keep it. Tem
 - This first version requires manual entry of the connection details. QR code and short authentication string are future UX improvements.
 
 ### Remote/VPN
-Remote pairing is optional and later-stage. It uses the same authenticated protocol over a user-controlled VPN or directly reachable network. No DevPortal relay is permitted; never expose an unauthenticated listener to the public internet.
+Remote pairing is a planned packaged DevPortal Private Network, specified in docs/PRIVATE-NETWORK.md. The intended transport is a bundled WireGuard-compatible peer-to-peer overlay, with an iOS Network Extension client and Linux/Windows desktop endpoint. It routes only the DevPortal service address; it is not a full-tunnel internet VPN. No DevPortal relay, STUN or rendezvous service is permitted. Remote reachability requires public IPv4, global IPv6 or user-approved router port mapping; CGNAT or blocked inbound UDP can prevent relay-free connections. The existing P12 task protocol and iPhone validation remain mandatory inside the VPN. This is design only; no VPN implementation is currently present.
 
 ## Per-task authorisation
 Every task has a random task ID, protocol version, expiry, expected input/output types and human-readable summary. Require separate approval to send a private key, submit a CSR to Apple, create/overwrite a P12, return a P12, or retain/delete desktop key material. Never transfer Apple API private keys by default.

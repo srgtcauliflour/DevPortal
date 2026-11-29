@@ -34,3 +34,12 @@ Pairing is optional and direct. The first implementation uses a one-shot TLS 1.3
 
 ## Build and distribution
 iPhone Actions currently builds Simulator only, not a signed IPA. Desktop Actions builds Linux and Windows executables; installer packaging is a later milestone.
+
+
+## Packaged private remote network
+
+The planned remote-access capability is a bundled peer-to-peer WireGuard-compatible overlay, not a hosted VPN. The preferred protocol-engine candidate is the BSD-3-Clause BoringTun Rust library, pinned to a published release after validating desktop peer/server-role support. The iPhone integration must be an embedded Network Extension Packet Tunnel Provider with the Apple `packet-tunnel-provider` entitlement; the desktop needs a TUN adapter on Linux and a bundled signed virtual adapter/driver on Windows. The UI must never run elevated; narrowly scoped services/helpers perform privileged tunnel setup with explicit consent.
+
+The overlay uses a dedicated private subnet and only routes the DevPortal service address. No default route, LAN forwarding or internet gateway. The remote service binds only to the overlay address. VPN peer authentication does not replace application-level P12 task authorization, digest/fingerprint checks or iPhone-side P12 import validation. Each iPhone has its own revocable peer key.
+
+Direct remote access requires an inbound-reachable desktop endpoint (public IPv4, global IPv6 or user-approved router port mapping). CGNAT, double NAT and blocked inbound UDP may make relay-free access impossible. No hidden relay, STUN, rendezvous or hosted discovery service is permitted. See docs/PRIVATE-NETWORK.md.

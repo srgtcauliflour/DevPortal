@@ -169,3 +169,19 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Ad Hoc IPA workflow hardening: use macOS-native base64 decoding and persist cleanup paths to GITHUB_ENV immediately after creating the temporary keychain/profile, ensuring the always-run cleanup can remove them even if a later signing step fails.
 
 - Ad Hoc profile decoding correction: switched the provisioning-profile base64 decode command to macOS BSD base64's `-D` option, matching the P12 decode path.
+
+
+## Packaged Private Network requirement — 2026-11-29
+
+User requirement: add remote P12 retrieval while the iPhone is away from the local network. Linux/Windows DevPortal will host a built-in private VPN endpoint; the iPhone DevPortal app will contain the VPN client. It must be a packaged product feature, not a requirement to install a separate VPN application or depend on a hosted VPN/relay provider.
+
+Architecture documented in `docs/PRIVATE-NETWORK.md`:
+- Preferred protocol is established WireGuard, with Cloudflare BoringTun (BSD-3-Clause) as a candidate shared Rust protocol engine. Pin a released crate, not upstream master. Do not adopt until peer/server-role support and all target integrations are proven.
+- iPhone uses an embedded Network Extension Packet Tunnel Provider and requires Apple's `packet-tunnel-provider` entitlement in App ID/provisioning. This is bundled in the DevPortal app but remains subject to Apple's entitlement and system VPN approval.
+- Linux requires a TUN interface and narrowly scoped network-admin privilege; Windows requires a bundled signed virtual adapter/driver and explicit elevated installation. Never run the normal Tauri UI as root/Administrator.
+- Overlay uses a dedicated private subnet, routes only the DevPortal service address, does not install a default route, and does not forward traffic to the host LAN/WAN. Bind remote P12 service only to overlay IP.
+- VPN peer authentication is additional to, not a replacement for, existing app-level task authorization, one-time approval, digest/fingerprint verification and iPhone P12 validation. Each iPhone gets a separate revocable VPN peer key.
+- No hosted relay, STUN, rendezvous or mandatory third-party discovery. Direct remote connectivity requires public IPv4, global IPv6 or explicit router port mapping. CGNAT, double NAT or blocked inbound UDP can make relay-free remote access impossible; report this honestly.
+- Current LAN TLS P12 path remains independent and must continue working without VPN.
+- The design is not implemented. Do not describe a working VPN, remote P12 transfer, router auto-configuration or Apple entitlement as complete.
+- Next implementation stride: validate BoringTun release API and server/peer role in a Rust harness; prove Linux/Windows tunnel adapters and iOS packet-flow integration; then build desktop endpoint/service and iOS Network Extension extension. See `docs/PRIVATE-NETWORK.md`, `docs/ARCHITECTURE.md`, `docs/PAIRING-PROTOCOL.md` and `docs/ROADMAP.md`.
