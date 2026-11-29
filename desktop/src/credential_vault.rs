@@ -31,27 +31,33 @@ impl CredentialVault {
         entry.set_secret(secret).map_err(map_keyring_error)
     }
 
-
     /// Store an exportable signing key in its own native-vault namespace.
     pub fn store_signing_key(&self, key_id: &str, secret: &[u8]) -> Result<(), VaultError> {
         validate_connection_id(key_id)?;
         validate_secret(secret)?;
-        Entry::new(SIGNING_SERVICE_NAME, key_id).map_err(map_keyring_error)?
-            .set_secret(secret).map_err(map_keyring_error)
+        Entry::new(SIGNING_SERVICE_NAME, key_id)
+            .map_err(map_keyring_error)?
+            .set_secret(secret)
+            .map_err(map_keyring_error)
     }
 
     /// Load a signing key into a zeroizing buffer.
     pub fn load_signing_key(&self, key_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
         validate_connection_id(key_id)?;
-        Entry::new(SIGNING_SERVICE_NAME, key_id).map_err(map_keyring_error)?
-            .get_secret().map(Zeroizing::new).map_err(map_keyring_error)
+        Entry::new(SIGNING_SERVICE_NAME, key_id)
+            .map_err(map_keyring_error)?
+            .get_secret()
+            .map(Zeroizing::new)
+            .map_err(map_keyring_error)
     }
 
     /// Delete a signing key from the native credential store.
     pub fn delete_signing_key(&self, key_id: &str) -> Result<(), VaultError> {
         validate_connection_id(key_id)?;
-        Entry::new(SIGNING_SERVICE_NAME, key_id).map_err(map_keyring_error)?
-            .delete_credential().map_err(map_keyring_error)
+        Entry::new(SIGNING_SERVICE_NAME, key_id)
+            .map_err(map_keyring_error)?
+            .delete_credential()
+            .map_err(map_keyring_error)
     }
 
     /// Load key bytes into a zeroizing buffer. Callers should keep its lifetime short.
