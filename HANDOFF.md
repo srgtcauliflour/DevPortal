@@ -300,3 +300,6 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## WireGuard config via stdin — 2026-11-29
 - The host-namespace harness in commit `940a567a7963ea90cf892e661db72dd8b637eee9` passed rustfmt and Clippy, but Linux CI still got `fopen: Permission denied` when `wg set` opened a transient `/tmp` key. No handshake ran.
 - Removed the transient key file and changed kernel setup to pass the deterministic WireGuard configuration through `wg setconf` stdin in the host namespace. This keeps key material out of files and command arguments. Fresh CI will show whether stdin configuration is supported by this runner.
+
+
+- Follow-up review corrected the config literal so the stdin data contains real line breaks in the WireGuard config format. No protocol result is available yet.

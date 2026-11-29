@@ -117,7 +117,7 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
     let config = format!(
-        "[Interface]\\nPrivateKey = {}\\nListenPort = {}\\n\\n[Peer]\\nPublicKey = {}\\nAllowedIPs = 10.77.0.2/32\\nPersistentKeepalive = 25\\n",
+        "[Interface]\nPrivateKey = {}\nListenPort = {}\n\n[Peer]\nPublicKey = {}\nAllowedIPs = 10.77.0.2/32\nPersistentKeepalive = 25\n",
         STANDARD.encode(desktop_secret.to_bytes()),
         WG_PORT,
         STANDARD.encode(iphone_public.as_bytes())
