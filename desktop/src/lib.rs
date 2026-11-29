@@ -6,6 +6,9 @@ pub mod credential_vault;
 pub mod pairing;
 pub mod signing;
 
+#[cfg(test)]
+mod private_network;
+
 use std::fmt;
 
 /// Unique identifier for one user-approved desktop handoff task.

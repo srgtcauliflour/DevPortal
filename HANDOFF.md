@@ -185,3 +185,10 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Current LAN TLS P12 path remains independent and must continue working without VPN.
 - The design is not implemented. Do not describe a working VPN, remote P12 transfer, router auto-configuration or Apple entitlement as complete.
 - Next implementation stride: validate BoringTun release API and server/peer role in a Rust harness; prove Linux/Windows tunnel adapters and iOS packet-flow integration; then build desktop endpoint/service and iOS Network Extension extension. See `docs/PRIVATE-NETWORK.md`, `docs/ARCHITECTURE.md`, `docs/PAIRING-PROTOCOL.md` and `docs/ROADMAP.md`.
+
+
+## Private Network protocol-engine spike — 2026-11-29
+- Added BoringTun 0.7.1 as a pinned development-only dependency and a Rust unit-test harness that constructs two independent WireGuard peer sessions, initiates a handshake from the iPhone-side peer, authenticates/responds on the desktop-side peer and processes the response on the initiator.
+- This is a protocol-engine compatibility test only. It does not add a production VPN dependency, TUN adapter, UDP listener, route, service, iOS Network Extension or remote P12 path.
+- The published BoringTun crate is BSD-3-Clause and documents iOS and Windows library targets; the source exposes a per-peer `Tunn` API. Desktop TUN/UDP orchestration and server peer management remain platform adapter work. Do not treat this smoke test as security review or proof of complete platform integration.
+- Fresh Desktop Core Linux/Windows CI is required. The remote Private Network design and platform constraints are in `docs/PRIVATE-NETWORK.md`.
