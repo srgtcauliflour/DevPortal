@@ -163,3 +163,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Network exposure hardening: the one-shot handoff listener now binds to a selected RFC1918 private IPv4 interface only, rather than 0.0.0.0. It no longer listens on public or unrelated interfaces.
 
 - Desktop UI script correction: removed literal escaped newline tokens between P12 event handlers and ensured the P12 password fields are cleared in the native export handler's finally path, including failures.
+
+- Physical-device test path: switched normal iOS Simulator CI to GitHub's Xcode 27 runner and added a manual Ad Hoc IPA workflow. It requires four repository Actions secrets (base64 Distribution P12, P12 password, base64 Ad Hoc profile and Team ID), validates the profile app identifier/device list, creates a temporary CI keychain, exports a signed IPA artifact and cleans up signing assets. See docs/IOS-TESTING.md. Workflow has not yet been run because the repository secrets are not readable from this session.
