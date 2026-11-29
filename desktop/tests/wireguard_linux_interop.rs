@@ -5,9 +5,14 @@ use boringtun::{
     noise::{Tunn, TunnResult},
     x25519::{PublicKey, StaticSecret},
 };
+use nix::sys::socket::{
+    bind, recv, sendto, socket, AddressFamily, MsgFlags, NetlinkAddr, SockFlag, SockProtocol,
+    SockType,
+};
 use std::{
     io,
-    net::{SocketAddr, UdpSocket},
+    net::{Ipv4Addr, SocketAddr, UdpSocket},
+    os::fd::AsRawFd,
     process::{Child, Command, ExitStatus, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -21,18 +26,12 @@ const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 
 struct TestNetwork {
     interface: String,
-    key_file: String,
 }
 
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         let _ = Command::new("sudo")
             .args(["ip", "link", "del", self.interface.as_str()])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = Command::new("sudo")
-            .args(["rm", "-f", self.key_file.as_str()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -81,23 +80,188 @@ fn sudo(args: &[String]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-fn sudo_write_file(path: &str, contents: &[u8]) {
-    let mut child = Command::new("sudo")
-        .args(["tee", path])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|error| panic!("failed to start sudo tee: {error}"));
-    let mut stdin = child.stdin.take().expect("open sudo tee stdin");
-    std::io::Write::write_all(&mut stdin, contents).expect("write test key");
-    drop(stdin);
-    let output = child.wait_with_output().expect("wait for sudo tee");
-    assert!(
-        output.status.success(),
-        "sudo tee failed: {}",
-        String::from_utf8_lossy(&output.stderr)
+const NLM_F_REQUEST: u16 = 1;
+const NLM_F_ACK: u16 = 4;
+const NLMSG_ERROR: u16 = 2;
+const GENL_ID_CTRL: u16 = 0x10;
+const CTRL_CMD_GETFAMILY: u8 = 3;
+const CTRL_ATTR_FAMILY_ID: u16 = 1;
+const CTRL_ATTR_FAMILY_NAME: u16 = 2;
+const WG_CMD_SET_DEVICE: u8 = 1;
+const WGDEVICE_A_IFNAME: u16 = 2;
+const WGDEVICE_A_PRIVATE_KEY: u16 = 3;
+const WGDEVICE_A_LISTEN_PORT: u16 = 7;
+const WGDEVICE_A_PEERS: u16 = 9;
+const WGPEER_A_PUBLIC_KEY: u16 = 1;
+const WGPEER_A_ENDPOINT: u16 = 4;
+const WGPEER_A_PERSISTENT_KEEPALIVE_INTERVAL: u16 = 5;
+const WGPEER_A_ALLOWEDIPS: u16 = 9;
+const WGALLOWEDIP_A_FAMILY: u16 = 1;
+const WGALLOWEDIP_A_IPADDR: u16 = 2;
+const WGALLOWEDIP_A_CIDR_MASK: u16 = 3;
+const NLA_F_NESTED: u16 = 1 << 15;
+
+fn append_attr(attrs: &mut Vec<u8>, kind: u16, payload: &[u8]) {
+    let length = u16::try_from(4 + payload.len()).expect("netlink attribute is short");
+    attrs.extend_from_slice(&length.to_le_bytes());
+    attrs.extend_from_slice(&kind.to_le_bytes());
+    attrs.extend_from_slice(payload);
+    while attrs.len() % 4 != 0 {
+        attrs.push(0);
+    }
+}
+
+fn append_nested_attr(attrs: &mut Vec<u8>, kind: u16, payload: &[u8]) {
+    append_attr(attrs, kind | NLA_F_NESTED, payload);
+}
+
+fn netlink_message(family: u16, command: u8, version: u8, sequence: u32, attrs: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(16 + 4 + attrs.len()).expect("netlink message is short");
+    let mut message = Vec::with_capacity(length as usize);
+    message.extend_from_slice(&length.to_le_bytes());
+    message.extend_from_slice(&family.to_le_bytes());
+    message.extend_from_slice(&(NLM_F_REQUEST | NLM_F_ACK).to_le_bytes());
+    message.extend_from_slice(&sequence.to_le_bytes());
+    message.extend_from_slice(&0u32.to_le_bytes());
+    message.push(command);
+    message.push(version);
+    message.extend_from_slice(&0u16.to_le_bytes());
+    message.extend_from_slice(attrs);
+    message
+}
+
+fn find_attr(mut bytes: &[u8], target: u16) -> Option<&[u8]> {
+    while bytes.len() >= 4 {
+        let length = usize::from(u16::from_le_bytes([bytes[0], bytes[1]]));
+        let kind = u16::from_le_bytes([bytes[2], bytes[3]]) & !NLA_F_NESTED;
+        if length < 4 || length > bytes.len() {
+            return None;
+        }
+        if kind == target {
+            return Some(&bytes[4..length]);
+        }
+        let aligned = (length + 3) & !3;
+        if aligned > bytes.len() {
+            return None;
+        }
+        bytes = &bytes[aligned..];
+    }
+    None
+}
+
+fn exchange_netlink(fd: i32, request: &[u8], sequence: u32) -> Result<Vec<Vec<u8>>, String> {
+    let kernel = NetlinkAddr::new(0, 0);
+    sendto(fd, request, &kernel, MsgFlags::empty()).map_err(|error| error.to_string())?;
+    let mut replies = Vec::new();
+    let mut acknowledged = false;
+    let mut buffer = vec![0u8; 8192];
+
+    while !acknowledged {
+        let received = recv(fd, &mut buffer, MsgFlags::empty()).map_err(|error| error.to_string())?;
+        let mut offset = 0;
+        while offset + 16 <= received {
+            let length = u32::from_le_bytes(buffer[offset..offset + 4].try_into().unwrap()) as usize;
+            if length < 16 || offset + length > received {
+                return Err("malformed generic-netlink response".to_owned());
+            }
+            let kind = u16::from_le_bytes(buffer[offset + 4..offset + 6].try_into().unwrap());
+            let reply_sequence =
+                u32::from_le_bytes(buffer[offset + 8..offset + 12].try_into().unwrap());
+            if reply_sequence == sequence && kind == NLMSG_ERROR {
+                if length < 20 {
+                    return Err("truncated generic-netlink acknowledgement".to_owned());
+                }
+                let error = i32::from_ne_bytes(buffer[offset + 16..offset + 20].try_into().unwrap());
+                if error != 0 {
+                    return Err(format!(
+                        "generic-netlink request failed: {}",
+                        io::Error::from_raw_os_error(-error)
+                    ));
+                }
+                acknowledged = true;
+            } else if reply_sequence == sequence {
+                replies.push(buffer[offset..offset + length].to_vec());
+            }
+            offset += (length + 3) & !3;
+        }
+    }
+    Ok(replies)
+}
+
+fn configure_kernel_wireguard(
+    interface: &str,
+    private_key: &[u8; 32],
+    listen_port: u16,
+    peer_public_key: &[u8; 32],
+    endpoint: SocketAddr,
+) -> Result<(), String> {
+    let fd = socket(
+        AddressFamily::Netlink,
+        SockType::Raw,
+        SockFlag::empty(),
+        Some(SockProtocol::NetlinkGeneric),
+    )
+    .map_err(|error| error.to_string())?;
+    bind(fd.as_raw_fd(), &NetlinkAddr::new(0, 0)).map_err(|error| error.to_string())?;
+
+    let mut family_attrs = Vec::new();
+    append_attr(&mut family_attrs, CTRL_ATTR_FAMILY_NAME, b"wireguard\\0");
+    let family_request = netlink_message(GENL_ID_CTRL, CTRL_CMD_GETFAMILY, 2, 1, &family_attrs);
+    let family_replies = exchange_netlink(fd.as_raw_fd(), &family_request, 1)?;
+    let family_id = family_replies
+        .iter()
+        .filter(|message| message.len() >= 20)
+        .find_map(|message| {
+            let attrs = &message[20..];
+            find_attr(attrs, CTRL_ATTR_FAMILY_ID).and_then(|value| {
+                (value.len() >= 2).then(|| u16::from_le_bytes([value[0], value[1]]))
+            })
+        })
+        .ok_or_else(|| "kernel did not return WireGuard generic-netlink family ID".to_owned())?;
+
+    let mut allowed_ip = Vec::new();
+    append_attr(&mut allowed_ip, WGALLOWEDIP_A_FAMILY, &2u16.to_le_bytes());
+    append_attr(
+        &mut allowed_ip,
+        WGALLOWEDIP_A_IPADDR,
+        &Ipv4Addr::new(10, 77, 0, 2).octets(),
     );
+    append_attr(&mut allowed_ip, WGALLOWEDIP_A_CIDR_MASK, &[32]);
+    let mut allowed_ips = Vec::new();
+    append_nested_attr(&mut allowed_ips, 0, &allowed_ip);
+
+    let mut peer = Vec::new();
+    append_attr(&mut peer, WGPEER_A_PUBLIC_KEY, peer_public_key);
+    append_attr(&mut peer, WGPEER_A_ENDPOINT, &ipv4_sockaddr(endpoint)?);
+    append_attr(
+        &mut peer,
+        WGPEER_A_PERSISTENT_KEEPALIVE_INTERVAL,
+        &25u16.to_le_bytes(),
+    );
+    append_nested_attr(&mut peer, WGPEER_A_ALLOWEDIPS, &allowed_ips);
+    let mut peers = Vec::new();
+    append_nested_attr(&mut peers, 0, &peer);
+
+    let mut device = Vec::new();
+    let mut interface_name = interface.as_bytes().to_vec();
+    interface_name.push(0);
+    append_attr(&mut device, WGDEVICE_A_IFNAME, &interface_name);
+    append_attr(&mut device, WGDEVICE_A_PRIVATE_KEY, private_key);
+    append_attr(&mut device, WGDEVICE_A_LISTEN_PORT, &listen_port.to_le_bytes());
+    append_nested_attr(&mut device, WGDEVICE_A_PEERS, &peers);
+    let request = netlink_message(family_id, WG_CMD_SET_DEVICE, 1, 2, &device);
+    exchange_netlink(fd.as_raw_fd(), &request, 2).map(|_| ())
+}
+
+fn ipv4_sockaddr(endpoint: SocketAddr) -> Result<[u8; 16], String> {
+    let SocketAddr::V4(endpoint) = endpoint else {
+        return Err("expected an IPv4 WireGuard endpoint".to_owned());
+    };
+    let mut address = [0u8; 16];
+    address[0..2].copy_from_slice(&2u16.to_ne_bytes());
+    address[2..4].copy_from_slice(&endpoint.port().to_be_bytes());
+    address[4..8].copy_from_slice(&endpoint.ip().octets());
+    Ok(address)
 }
 
 fn ip(args: &[&str]) -> Vec<String> {
@@ -112,19 +276,11 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
 
     let id = Uuid::new_v4().simple().to_string();
     let interface = format!("dpwg{}", &id[..8]);
-    let key_file = format!("/run/devportal-wg-test-key-{}", &id[..8]);
-    let network = TestNetwork {
-        interface,
-        key_file,
-    };
+    let network = TestNetwork { interface };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
-    let iphone_public = PublicKey::from(&iphone_secret);
-    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
-    sudo_write_file(&network.key_file, key_contents.as_bytes());
-    sudo(&ip(&["chmod", "600", &network.key_file]));
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&[
@@ -134,21 +290,6 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
         &network.interface,
         "type",
         "wireguard",
-    ]));
-    sudo(&ip(&[
-        "wg",
-        "set",
-        &network.interface,
-        "private-key",
-        &network.key_file,
-        "listen-port",
-        WG_PORT,
-        "peer",
-        &STANDARD.encode(iphone_public.as_bytes()),
-        "allowed-ips",
-        "10.77.0.2/32",
-        "persistent-keepalive",
-        "25",
     ]));
     sudo(&ip(&[
         "ip",
@@ -266,29 +407,26 @@ fn send_timer_packet(
 }
 
 #[test]
+#[ignore = "requires root Linux generic-netlink access and DEVPORTAL_WG_INTEROP=1"]
 fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
-    if std::env::var_os("DEVPORTAL_WG_INTEROP").is_none() {
-        eprintln!("skipping privileged kernel interoperability test outside its CI job");
-        return;
-    }
+    assert!(
+        std::env::var_os("DEVPORTAL_WG_INTEROP").is_some(),
+        "set DEVPORTAL_WG_INTEROP=1 to run the privileged kernel interoperability test"
+    );
 
     let (_network, iphone_secret, desktop_secret) = create_test_network();
     let desktop_public = PublicKey::from(&desktop_secret);
     let peer: SocketAddr = format!("{PEER_ADDR}:{WG_PORT}").parse().unwrap();
     let socket = UdpSocket::bind(format!("{HOST_ADDR}:0")).expect("bind test UDP socket");
     let iphone_public = PublicKey::from(&iphone_secret);
-    sudo(&ip(&[
-        "wg",
-        "set",
+    configure_kernel_wireguard(
         &_network.interface,
-        "peer",
-        &STANDARD.encode(iphone_public.as_bytes()),
-        "endpoint",
-        &socket
-            .local_addr()
-            .expect("read BoringTun UDP address")
-            .to_string(),
-    ]));
+        &desktop_secret.to_bytes(),
+        WG_PORT.parse().unwrap(),
+        iphone_public.as_bytes(),
+        socket.local_addr().expect("read BoringTun UDP address"),
+    )
+    .unwrap_or_else(|error| panic!("configure kernel WireGuard peer: {error}"));
     socket
         .set_read_timeout(Some(Duration::from_millis(25)))
         .expect("set UDP receive timeout");

@@ -39,3 +39,7 @@ jobs:
       - name: Build release
         run: cargo build --workspace --release
         working-directory: desktop
+      - name: Run privileged Linux WireGuard interoperability test
+        if: runner.os == 'Linux'
+        run: sudo env PATH="$PATH" CARGO_HOME="$HOME/.cargo" CARGO_TARGET_DIR="$PWD/target" DEVPORTAL_WG_INTEROP=1 cargo test --test wireguard_linux_interop -- --ignored
+        working-directory: desktop

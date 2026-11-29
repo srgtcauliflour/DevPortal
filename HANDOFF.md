@@ -318,3 +318,9 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Commit `7ac8a1394aa059ca8596d09c36da75874e597bab` passed rustfmt and Clippy, but the Linux runner again failed before handshake when `wg set` tried to open a root-owned mode-0600 key under `/run` (`fopen: Permission denied`). The attempt also established that creating the kernel WireGuard interface and route succeeds; failure is specifically config-file access by `wg`.
 - Removed the privileged harness activation and package install from routine Desktop Core CI. The Linux-only integration test remains opt-in with `DEVPORTAL_WG_INTEROP=1` for a machine where `wg` can access its config. Ordinary CI skips it; no independent sustained-session result has been obtained.
 - Continue to treat BoringTun 0.7.1 sustained-session behavior as unresolved. Do not rely on the skipped hosted test as validation; next step is to run the opt-in harness on a suitable Linux host or adapt it to configure the kernel peer via WireGuard generic netlink without `wg` file access.
+
+
+## Generic-netlink WireGuard harness — 2026-11-29
+- The hosted runner consistently denied `wg` configuration reads under `/tmp`, `/run` and `/dev/stdin`, so the independent test never reached handshake.
+- Replaced `wg set` configuration in the opt-in Linux test with direct WireGuard generic-netlink messages for family lookup and device/peer setup. The private key stays in process memory; the ignored test is invoked separately as root after standard builds.
+- Desktop Core CI now installs only `iproute2`, leaves the normal test suite unprivileged, then runs the ignored Linux interop test under sudo. The generic-netlink wire format and 190-second session have not yet passed CI; this is the active validation point.
