@@ -123,3 +123,10 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Follow-up CI correction: rustfmt required import grouping and two additional line wraps in `desktop/src/signing.rs`; those formatting differences are corrected in this commit.
 
 - Follow-up CI correction: the formatter orders the `sha2` import after `rcgen`; corrected the final import-order difference in the P12 signing module.
+
+
+## Direct P12 handoff transport — 2026-11-29
+- Added a one-shot desktop receiver in `desktop/src/pairing.rs`: binds only to the local LAN interfaces on an ephemeral port, creates an ephemeral self-signed TLS identity, and exposes its SHA-256 certificate fingerprint for manual pin verification on the iPhone.
+- The receiver accepts one TLS 1.3 connection for at most three minutes, requires a random 32-character one-time token, then sends a bounded P12 with a 72-byte header containing byte length, P12 SHA-256 and expected Apple certificate SHA-256. P12 bytes remain in memory; no relay or disk inbox is used.
+- Added constant-time token comparison and fingerprint tests. The receiver is not yet wired to the desktop UI or iPhone Network.framework client; this is the transport core only and requires Linux/Windows CI plus end-to-end device testing.
+- Pairing v1 uses manual entry of host, port, one-time token and TLS fingerprint rather than QR scanning. QR provisioning can be added after the authenticated transport is validated.

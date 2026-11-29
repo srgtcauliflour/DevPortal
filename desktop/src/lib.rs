@@ -2,6 +2,7 @@
 //! Network access is isolated in the explicit Apple API client module.
 
 pub mod apple_api;
+pub mod pairing;
 pub mod credential_vault;
 pub mod signing;
 
