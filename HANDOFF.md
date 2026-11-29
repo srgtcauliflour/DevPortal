@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit: f29b59269f21fc3294b7660d123eca37416cbfae. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Main has since added certificate issuance/key matching, desktop P12 export, direct TLS 1.3 iPhone handoff and a BoringTun protocol-engine spike. Those later changes must not be called green until fresh CI passes; the LAN handoff also requires physical-iPhone validation.
+Latest fully green commit: 6dd9138167c38ee926e191e101a2b2cbd257648b. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Main has since added certificate issuance/key matching, desktop P12 export, direct TLS 1.3 iPhone handoff and a BoringTun protocol-engine spike. Those later changes must not be called green until fresh CI passes; the LAN handoff also requires physical-iPhone validation.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -229,3 +229,9 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Latest continuation update — 2026-11-29 (Rustfmt follow-up)
 - Commit `abe460720174bc2561362983779dbb713ac5dc3b` replaced the Clippy-rejected constant-size `chunks_exact(2)` use with `as_chunks::<2>()`, but both Linux and Windows Desktop Core jobs then failed the formatting gate. CI's exact rustfmt output split the chain across lines and collapsed the fold closure to one line.
 - Applied the CI formatter's exact layout in `desktop/src/private_network.rs`. Clippy, tests and release builds were skipped in that run; the current correction still needs a fresh Desktop Core result.
+
+
+## CI result — Clippy and formatter correction (2026-11-29)
+- Commit `6dd9138167c38ee926e191e101a2b2cbd257648b` is green across all four workflows: Desktop Core (Linux and Windows formatting, Clippy, tests and release builds), Desktop App (Linux and Windows builds), iOS Simulator build and handoff enforcement.
+- This resolves the packet fixture Clippy and rustfmt blockers. The test still exchanges packets between two in-memory BoringTun peers only; it is not independent interoperability evidence and says nothing about the reported sustained-session regression.
+- Next engineering stride: add and run an independent WireGuard-peer sustained-session interoperability check covering timers and keepalive/rekey windows. Keep BoringTun pinned and do not begin production transport orchestration until the 0.7.1 risk is evaluated.
