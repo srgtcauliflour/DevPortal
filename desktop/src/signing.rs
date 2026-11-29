@@ -176,7 +176,28 @@ mod tests {
     }
 
     #[test]
-    fn creates_password_protected_p12_and_round_trips_identity() {\n        let key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();\n        let params = CertificateParams::new(Vec::<String>::new()).unwrap();\n        let certificate = params.self_signed(&key_pair).unwrap();\n        let key_pem = key_pair.serialize_pem();\n        let p12 = create_pkcs12(&key_pem, certificate.der().as_ref(), "correct horse battery").unwrap();\n        assert!(p12.starts_with(&[0x30]));\n        assert_eq!(create_pkcs12(&key_pem, certificate.der().as_ref(), "short"), Err(SigningError::InvalidP12Password));\n        assert!(KeyStore::from_pkcs12(p12.as_slice(), "wrong password 123", Pkcs12ImportPolicy::Strict).is_err());\n    }\n\n    #[test]\n    fn rejects_certificate_for_another_private_key_when_creating_p12() {\n        let key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();\n        let other_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();\n        let params = CertificateParams::new(Vec::<String>::new()).unwrap();\n        let certificate = params.self_signed(&key_pair).unwrap();\n        assert!(matches!(create_pkcs12(&other_key.serialize_pem(), certificate.der().as_ref(), "correct horse battery"), Err(SigningError::CertificateKeyMismatch)));\n    }\n\n    #[test]\n    fn rejects_invalid_subject_labels() {
+    fn creates_password_protected_p12_and_round_trips_identity() {
+        let key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+        let params = CertificateParams::new(Vec::<String>::new()).unwrap();
+        let certificate = params.self_signed(&key_pair).unwrap();
+        let key_pem = key_pair.serialize_pem();
+        let p12 = create_pkcs12(&key_pem, certificate.der().as_ref(), "correct horse battery").unwrap();
+        assert!(p12.starts_with(&[0x30]));
+        assert_eq!(create_pkcs12(&key_pem, certificate.der().as_ref(), "short"), Err(SigningError::InvalidP12Password));
+        assert!(KeyStore::from_pkcs12(p12.as_slice(), "wrong password 123", Pkcs12ImportPolicy::Strict).is_err());
+    }
+
+    #[test]
+    fn rejects_certificate_for_another_private_key_when_creating_p12() {
+        let key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+        let other_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+        let params = CertificateParams::new(Vec::<String>::new()).unwrap();
+        let certificate = params.self_signed(&key_pair).unwrap();
+        assert!(matches!(create_pkcs12(&other_key.serialize_pem(), certificate.der().as_ref(), "correct horse battery"), Err(SigningError::CertificateKeyMismatch)));
+    }
+
+    #[test]
+    fn rejects_invalid_subject_labels() {
         assert!(matches!(
             generate_p256_csr("  "),
             Err(SigningError::InvalidLabel)
