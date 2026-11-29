@@ -117,3 +117,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Desktop P12 generation + native local-file export is implemented in code, but awaits fresh CI and Apple/macOS/iOS interoperability validation. Direct P12 return to iPhone remains unimplemented.
 
 - Documentation follow-up: README, ROADMAP, ARCHITECTURE and desktop README now describe the new desktop P12 generation/export milestone and its pending CI/interoperability status.
+
+- CI correction: rustfmt caught formatting-only differences in the new P12 core; this commit aligns the shared Rust signing module with the CI formatter. The previous P12-core commit's formatting job was red; the latest run must be green before calling it validated.

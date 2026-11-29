@@ -83,12 +83,14 @@ pub fn create_pkcs12(
     let signing_key = SigningKey::from_pkcs8_pem(private_key_pem)
         .map_err(|_| SigningError::P12Creation)?;
     let key_der = Zeroizing::new(
-        signing_key.to_pkcs8_der()
+        signing_key
+            .to_pkcs8_der()
             .map_err(|_| SigningError::P12Creation)?
-            .as_bytes().to_vec(),
+            .as_bytes()
+            .to_vec(),
     );
-    let certificate = Certificate::from_der(certificate_der)
-        .map_err(|_| SigningError::P12Creation)?;
+    let certificate =
+        Certificate::from_der(certificate_der).map_err(|_| SigningError::P12Creation)?;
     let local_key_id = Sha256::digest(certificate_der);
     let chain = PrivateKeyChain::new(
         local_key_id[..16].to_vec(),
@@ -98,15 +100,18 @@ pub fn create_pkcs12(
     let mut store = KeyStore::new();
     store.add_entry("DevPortal", KeyStoreEntry::PrivateKeyChain(chain));
     let encoded = Zeroizing::new(
-        store.writer(password).write().map_err(|_| SigningError::P12Creation)?,
+        store
+            .writer(password)
+            .write()
+            .map_err(|_| SigningError::P12Creation)?,
     );
     if encoded.is_empty() || encoded.len() > 1024 * 1024 {
         return Err(SigningError::P12Creation);
     }
-    let imported = KeyStore::from_pkcs12(
-        encoded.as_slice(), password, Pkcs12ImportPolicy::Strict,
-    ).map_err(|_| SigningError::P12Creation)?;
-    let (_, imported_chain) = imported.private_key_chain()
+    let imported = KeyStore::from_pkcs12(encoded.as_slice(), password, Pkcs12ImportPolicy::Strict)
+        .map_err(|_| SigningError::P12Creation)?;
+    let (_, imported_chain) = imported
+        .private_key_chain()
         .ok_or(SigningError::P12Creation)?;
     if imported_chain.key().as_der() != key_der.as_slice()
         || imported_chain.certs().first().map(Certificate::as_der) != Some(certificate_der)
@@ -181,10 +186,23 @@ mod tests {
         let params = CertificateParams::new(Vec::<String>::new()).unwrap();
         let certificate = params.self_signed(&key_pair).unwrap();
         let key_pem = key_pair.serialize_pem();
-        let p12 = create_pkcs12(&key_pem, certificate.der().as_ref(), "correct horse battery").unwrap();
+        let p12 = create_pkcs12(
+            &key_pem,
+            certificate.der().as_ref(),
+            "correct horse battery",
+        )
+        .unwrap();
         assert!(p12.starts_with(&[0x30]));
-        assert_eq!(create_pkcs12(&key_pem, certificate.der().as_ref(), "short"), Err(SigningError::InvalidP12Password));
-        assert!(KeyStore::from_pkcs12(p12.as_slice(), "wrong password 123", Pkcs12ImportPolicy::Strict).is_err());
+        assert_eq!(
+            create_pkcs12(&key_pem, certificate.der().as_ref(), "short"),
+            Err(SigningError::InvalidP12Password)
+        );
+        assert!(KeyStore::from_pkcs12(
+            p12.as_slice(),
+            "wrong password 123",
+            Pkcs12ImportPolicy::Strict
+        )
+        .is_err());
     }
 
     #[test]
@@ -193,7 +211,14 @@ mod tests {
         let other_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
         let params = CertificateParams::new(Vec::<String>::new()).unwrap();
         let certificate = params.self_signed(&key_pair).unwrap();
-        assert!(matches!(create_pkcs12(&other_key.serialize_pem(), certificate.der().as_ref(), "correct horse battery"), Err(SigningError::CertificateKeyMismatch)));
+        assert!(matches!(
+            create_pkcs12(
+                &other_key.serialize_pem(),
+                certificate.der().as_ref(),
+                "correct horse battery"
+            ),
+            Err(SigningError::CertificateKeyMismatch)
+        ));
     }
 
     #[test]
