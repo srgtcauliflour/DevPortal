@@ -3,8 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest verified main before this milestone: 18d7479323851377b6d187145ab0c63878375202 (iOS Simulator, Rust core, Linux/Windows Tauri builds and handoff guard all passed).
-Current milestone: desktop Rust App Store Connect API client added in this commit; CI validation is pending.
+Latest CI commit 522c453652ba9a327113a6c191586852b6f5ef5f: handoff guard passed; Rust core format check initially failed because the newly added Rust files were not rustfmt-normalised. A formatting and test-assertion correction is being committed now; compile/test and platform results must be rechecked on that follow-up.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -28,7 +27,7 @@ Implemented:
 - desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 PEM validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirect disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors.
 - Unit tests for JWT header/claims and raw 64-byte ES256 signature verification, invalid credential metadata, pagination allowlist and Apple resource decoding.
 - Tauri 2 shell with local static UI and navigation.
-- Linux and Windows desktop executable CI builds pass.
+- Linux and Windows desktop executable CI builds passed on 18d7479; API milestone is awaiting full compile/test verification.
 
 Not implemented:
 - Desktop account/team management UI and Tauri commands wiring the API client.
@@ -57,7 +56,7 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Complete and verify CI for this Apple API module on Linux and Windows; fix compilation, formatting, lint or test failures until green.
+1. Verify the Apple API client compiles, formats, lints and passes tests on Linux and Windows.
 2. Add OS-native credential vault adapters (Linux Secret Service, Windows Credential Manager), with fail-closed behavior and no plaintext fallback.
 3. Add secure Tauri commands and native account UI for multi-account connections; import .p8 only through a native file picker into OS vault, and call read-only inventory.
 4. Add desktop key/CSR/certificate and interoperable password-protected P12 workflows.
@@ -68,4 +67,4 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. At previous main 18d7479, iOS Simulator, Rust core, Linux and Windows Tauri executable builds and handoff guard all passed. The current API module is not yet CI-verified or live-account-validated.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 522c453 added the desktop API client but Rust format validation failed; this follow-up fixes formatting and a test assertion that otherwise required Debug/PartialEq on secret-bearing credentials. Recheck the latest Actions before reporting.

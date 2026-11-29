@@ -42,7 +42,11 @@ impl AppleApiCredentials {
         }
         SigningKey::from_pkcs8_pem(&private_key_pem)
             .map_err(|_| AppleApiError::InvalidCredentials)?;
-        Ok(Self { issuer_id, key_id, private_key_pem })
+        Ok(Self {
+            issuer_id,
+            key_id,
+            private_key_pem,
+        })
     }
 
     fn signing_key(&self) -> Result<SigningKey, AppleApiError> {
@@ -110,10 +114,18 @@ impl AppleApiClient {
         let certificates = self.fetch_collection("/v1/certificates?limit=200").await?;
         let profiles = self.fetch_collection("/v1/profiles?limit=200").await?;
         let bundle_ids = self.fetch_collection("/v1/bundleIds?limit=200").await?;
-        Ok(AppleTeamInventory { devices, certificates, profiles, bundle_ids })
+        Ok(AppleTeamInventory {
+            devices,
+            certificates,
+            profiles,
+            bundle_ids,
+        })
     }
 
-    async fn fetch_collection(&self, initial_path: &str) -> Result<Vec<AppleResource>, AppleApiError> {
+    async fn fetch_collection(
+        &self,
+        initial_path: &str,
+    ) -> Result<Vec<AppleResource>, AppleApiError> {
         let initial = Url::parse(&format!("{APPLE_API_ORIGIN}{initial_path}"))
             .map_err(|_| AppleApiError::InvalidResponse)?;
         validate_apple_url(&initial)?;
@@ -133,7 +145,8 @@ impl AppleApiClient {
             }
 
             let token = create_token(&self.credentials, unix_time()?)?;
-            let response = self.http
+            let response = self
+                .http
                 .get(url.clone())
                 .bearer_auth(token)
                 .header(reqwest::header::ACCEPT, "application/json")
@@ -144,14 +157,19 @@ impl AppleApiClient {
             if !status.is_success() {
                 return Err(AppleApiError::Http(status));
             }
-            let page: ApplePage = response.json().await.map_err(|_| AppleApiError::InvalidResponse)?;
+            let page: ApplePage = response
+                .json()
+                .await
+                .map_err(|_| AppleApiError::InvalidResponse)?;
             resources.extend(page.data);
             if resources.len() > MAX_RECORDS {
                 return Err(AppleApiError::PaginationLimit);
             }
             next = match page.links.and_then(|links| links.next) {
                 Some(link) => {
-                    let resolved = url.join(&link).map_err(|_| AppleApiError::UntrustedPagination)?;
+                    let resolved = url
+                        .join(&link)
+                        .map_err(|_| AppleApiError::UntrustedPagination)?;
                     validate_apple_url(&resolved)?;
                     Some(resolved)
                 }
@@ -175,12 +193,16 @@ struct AppleLinks {
 }
 
 fn unix_time() -> Result<u64, AppleApiError> {
-    SystemTime::now().duration_since(UNIX_EPOCH)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())
         .map_err(|_| AppleApiError::TokenCreation)
 }
 
-fn create_token(credentials: &AppleApiCredentials, issued_at: u64) -> Result<String, AppleApiError> {
+fn create_token(
+    credentials: &AppleApiCredentials,
+    issued_at: u64,
+) -> Result<String, AppleApiError> {
     create_token_with_key(
         &credentials.signing_key()?,
         &credentials.key_id,
@@ -202,15 +224,16 @@ fn create_token_with_key(
         "exp": issued_at + 600,
         "aud": "appstoreconnect-v1"
     });
-    let encoded_header = URL_SAFE_NO_PAD.encode(
-        serde_json::to_vec(&header).map_err(|_| AppleApiError::TokenCreation)?
-    );
-    let encoded_claims = URL_SAFE_NO_PAD.encode(
-        serde_json::to_vec(&claims).map_err(|_| AppleApiError::TokenCreation)?
-    );
+    let encoded_header = URL_SAFE_NO_PAD
+        .encode(serde_json::to_vec(&header).map_err(|_| AppleApiError::TokenCreation)?);
+    let encoded_claims = URL_SAFE_NO_PAD
+        .encode(serde_json::to_vec(&claims).map_err(|_| AppleApiError::TokenCreation)?);
     let signing_input = format!("{encoded_header}.{encoded_claims}");
     let signature: Signature = key.sign(signing_input.as_bytes());
-    Ok(format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes())))
+    Ok(format!(
+        "{signing_input}.{}",
+        URL_SAFE_NO_PAD.encode(signature.to_bytes())
+    ))
 }
 
 fn validate_apple_url(url: &Url) -> Result<(), AppleApiError> {
@@ -242,8 +265,10 @@ mod tests {
         let token = create_token_with_key(&key, "KEY123", "ISSUER123", 1_700_000_000).unwrap();
         let parts: Vec<_> = token.split('.').collect();
         assert_eq!(parts.len(), 3);
-        let header: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[0]).unwrap()).unwrap();
-        let claims: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+        let header: Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[0]).unwrap()).unwrap();
+        let claims: Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
         assert_eq!(header["alg"], "ES256");
         assert_eq!(header["kid"], "KEY123");
         assert_eq!(claims["iss"], "ISSUER123");
@@ -254,24 +279,27 @@ mod tests {
         assert_eq!(signature_bytes.len(), 64);
         let signature = Signature::from_slice(&signature_bytes).unwrap();
         let verifying_key = key.verifying_key();
-        verifying_key.verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature).unwrap();
+        verifying_key
+            .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
+            .unwrap();
     }
 
     #[test]
     fn credentials_reject_empty_metadata_and_invalid_key() {
-        assert_eq!(
+        assert!(matches!(
             AppleApiCredentials::new("", "KEY", "not a key"),
             Err(AppleApiError::InvalidCredentials)
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             AppleApiCredentials::new("ISSUER", "", "not a key"),
             Err(AppleApiError::InvalidCredentials)
-        );
+        ));
     }
 
     #[test]
     fn pagination_accepts_only_apple_https_v1_urls() {
-        let good = Url::parse("https://api.appstoreconnect.apple.com/v1/devices?cursor=abc").unwrap();
+        let good =
+            Url::parse("https://api.appstoreconnect.apple.com/v1/devices?cursor=abc").unwrap();
         assert!(validate_apple_url(&good).is_ok());
         for bad in [
             "http://api.appstoreconnect.apple.com/v1/devices",
@@ -282,15 +310,20 @@ mod tests {
             "https://api.appstoreconnect.apple.com:444/v1/devices",
         ] {
             let url = Url::parse(bad).unwrap();
-            assert_eq!(validate_apple_url(&url), Err(AppleApiError::UntrustedPagination), "{bad}");
+            assert_eq!(
+                validate_apple_url(&url),
+                Err(AppleApiError::UntrustedPagination),
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn apple_resources_decode_without_exposing_credentials() {
         let page: ApplePage = serde_json::from_str(
-            r#"{"data":[{"type":"devices","id":"D1","attributes":{"name":"Test iPhone"}}]}"#
-        ).unwrap();
+            r#"{"data":[{"type":"devices","id":"D1","attributes":{"name":"Test iPhone"}}]}"#,
+        )
+        .unwrap();
         assert_eq!(page.data[0].id, "D1");
         assert_eq!(page.data[0].attributes["name"], "Test iPhone");
     }
