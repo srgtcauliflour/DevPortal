@@ -115,3 +115,4 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - The password is moved into a zeroizing buffer and is never persisted. P12 bytes remain inside Rust and are never returned to the webview. The UI reports only filename, byte length and verification status.
 - Added password/confirmation UI and explicit confirmation before export. Generating a new CSR clears previously selected certificate state.
 - Desktop P12 generation + native local-file export is implemented in code, but awaits fresh CI and Apple/macOS/iOS interoperability validation. Direct P12 return to iPhone remains unimplemented.
+\n- Documentation follow-up: README, ROADMAP, ARCHITECTURE and desktop README now describe the new desktop P12 generation/export milestone and its pending CI/interoperability status.\n

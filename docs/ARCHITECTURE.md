@@ -24,7 +24,7 @@ The desktop shell is Tauri 2 with a Rust domain/service layer and local static f
 - Expose account summaries and inventory through narrow Tauri commands. No API private key is passed to or returned from the webview.
 - Fetch devices, certificates, Bundle IDs and profiles through the fixed-origin, HTTPS-only, read-only Apple API client.
 - Generate exportable P-256 software keys and PKCS#10 CSRs in Rust. Private key PEM and exact CSR are written to separate native credential-vault namespaces; only CSR PEM and an opaque key ID are returned to the UI.
-- On explicit user confirmation, submit the stored CSR to Apple POST `/v1/certificates` for iOS Development or iOS Distribution. Parse the returned X.509 certificate, require id-ecPublicKey / prime256v1, and compare its uncompressed public point to the stored private key derived public point before persisting certificate DER in the OS vault.
+- Build password-protected PKCS#12 identities from the stored PKCS#8 P-256 private key and verified Apple-issued certificate inside Rust. Use AES-256 PBE / HMAC-SHA256 defaults, strictly re-import the output and compare exact key and leaf-certificate DER before permitting native-file export. Password and P12 bytes never enter the webview.\n- On explicit user confirmation, submit the stored CSR to Apple POST `/v1/certificates` for iOS Development or iOS Distribution. Parse the returned X.509 certificate, require id-ecPublicKey / prime256v1, and compare its uncompressed public point to the stored private key derived public point before persisting certificate DER in the OS vault.
 
 The frontend has no filesystem or shell permissions. Tauri capabilities remain limited to core defaults; sensitive operations remain in Rust. See docs/decisions/0001-tauri-desktop-shell.md.
 

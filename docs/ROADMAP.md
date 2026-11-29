@@ -38,7 +38,7 @@
 - [ ] Multi-account editing/connection health, account permission diagnostics.
 - [x] Generate exportable P-256 software keys and PKCS#10 CSRs; keep private keys in a separate native OS-vault namespace.
 - [x] Apple iOS Development/Distribution certificate issuance request and returned certificate-to-key matching (CI/live-account validation pending).
-- [ ] Password-protected P12 creation/import/export.
+- [x] Password-protected desktop P12 creation with strict round-trip key/certificate verification and native save dialog (CI/interoperability validation pending).\n- [ ] Desktop P12 import and iPhone ↔ desktop direct transfer.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.
 - [ ] No mandatory backend, daemon or third-party service.

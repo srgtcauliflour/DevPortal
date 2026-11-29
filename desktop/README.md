@@ -24,3 +24,4 @@ From desktop/app run npm install, then npm run dev. Use npm run build to compile
 Run core checks from desktop/: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo build --workspace --release.
 
 Sensitive operations are implemented in Rust commands. Never put API keys, private keys, P12 passwords or P12 bytes in browser storage, frontend logs or application logs.
+\n\n## Password-protected P12 export\nAfter generating a P-256 key/CSR and issuing a matching Apple certificate, use the Certificates & keys view to create a P12. Password entry and PKCS#12 construction stay in the Rust process. The output is strictly re-imported and checked against the stored private key and certificate before the native save dialog writes it. Passwords and P12 bytes are never returned to the web UI or saved by DevPortal. Use a strong password and keep it separately; direct iPhone pairing/return is not yet implemented.\n
