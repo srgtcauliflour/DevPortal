@@ -58,7 +58,7 @@
 ## M6.5 — Packaged DevPortal Private Network (design approved; implementation not started)
 - [x] Define no-relay remote-access requirements, platform constraints, overlay scope and failure modes.
 - [x] Specify bundled iOS Network Extension and Linux/Windows tunnel integration.
-- [ ] Validate a pinned WireGuard-compatible Rust engine on all targets and prove desktop peer/server role.
+- [x] Validate BoringTun 0.7.1 against an independent Linux kernel WireGuard peer for a 193.83-second sustained session, including timer updates and the 120-second rekey boundary (single Linux configuration; platform integration and other network conditions remain unvalidated).
 - [ ] Build Linux TUN adapter and narrowly scoped privileged helper/service.
 - [ ] Bundle Windows signed virtual adapter/driver and elevated installer flow.
 - [ ] Add iOS Packet Tunnel Provider extension, entitlement and scoped DevPortal route.

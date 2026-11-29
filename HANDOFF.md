@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit: 6dd9138167c38ee926e191e101a2b2cbd257648b. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Main has since added certificate issuance/key matching, desktop P12 export, direct TLS 1.3 iPhone handoff and a BoringTun protocol-engine spike. Those later changes must not be called green until fresh CI passes; the LAN handoff also requires physical-iPhone validation.
+Latest fully green commit: bdb97f42146a39191924eead49470788c9d56120. Desktop Core passed Linux and Windows formatting, Clippy, tests and release builds; Desktop App passed Linux and Windows builds; iOS Simulator build and handoff enforcement passed. The opt-in Linux kernel WireGuard interoperability test also passed with 193.83 seconds of traffic. This validates one Linux kernel peer configuration only; it does not validate macOS, NAT, other network stacks or the full Private Network feature. Physical-iPhone validation of the local TLS handoff remains pending.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -72,12 +72,11 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Pass CI for the desktop Apple certificate request/key-match milestone on Linux and Windows.
-2. Perform live Apple-account inventory and certificate issuance tests with user-supplied credentials; validate native vault behavior in real logged-in Linux and Windows sessions.
-3. Add password-protected P12 creation/import/export using the verified local key and certificate.
-4. Implement CMS profile parser/validator and complete signing packages.
-5. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
-6. Add installer packaging, signing, SBOM, threat-model review and release hardening.
+1. Validate the direct P12 handoff on a physical iPhone and confirm device-only Keychain persistence; Simulator CI only proves the app builds.
+2. Validate App Store Connect inventory/certificate issuance against a real Apple account and exercise Secret Service / Credential Manager in interactive Linux and Windows sessions.
+3. Implement CMS provisioning-profile parsing and installability checks, then complete signing-package validation.
+4. Continue M6.5 only after the protocol-engine evidence review: exercise longer sessions and the known gaps (macOS ARM, NAT, TCP/smoltcp, cookie load and REJECT_AFTER_TIME), then validate platform tunnel integration independently.
+5. Add release packaging/signing, SBOM, threat-model review and accessibility work.
 
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
@@ -238,10 +237,10 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 ## Independent WireGuard interoperability test — 2026-11-29
-- Added a Linux-only integration test that exercises BoringTun 0.7.1 against the Linux kernel's independent WireGuard implementation inside a disposable network namespace. The test exchanges encrypted ICMP echo packets over UDP, updates BoringTun timers every 250 ms, enables 25-second keepalives and sustains traffic for 190 seconds to cross the reported 15–30 second window and the 120-second rekey boundary.
-- Desktop Core CI installs only `iproute2` and `wireguard-tools` on Ubuntu and opts into this privileged integration test. The Windows matrix continues running the platform-neutral BoringTun test suite; it does not claim independent WireGuard interoperability on Windows.
-- The upstream report remains open. A later issue comment describes an unsuccessful Linux reproduction over 100–150 seconds and notes gaps including macOS ARM, NAT, TCP/smoltcp, cookie load and runs past `REJECT_AFTER_TIME`. A passing Linux test narrows the risk but cannot disprove those untested cases: https://github.com/cloudflare/boringtun/issues/495#issuecomment-7052048278
-- Fresh CI is required before treating the Linux interop test as validated. Do not adopt BoringTun for production transport based on a passing Linux-only test; separately validate the iOS target and packet-flow integration, and document any remaining platform-specific risk.
+- The Linux-only opt-in integration test exercises BoringTun 0.7.1 against Linux kernel WireGuard over real UDP. It configures the kernel peer through generic netlink (no `wg` CLI or key/config files), exchanges encrypted ICMP echo packets, updates BoringTun timers every 250 ms, enables 25-second keepalives and sustains traffic for 190 seconds.
+- The test passed in GitHub Actions for 193.83 seconds, crossing the reported 15–30 second window and the 120-second rekey boundary. It requires `DEVPORTAL_WG_INTEROP=1` and runs separately with root privileges; ordinary Linux/Windows Desktop Core jobs skip this privileged test. Windows CI runs the platform-neutral BoringTun tests and does not claim independent WireGuard interoperability.
+- The upstream report remains open. A later issue comment describes an unsuccessful Linux reproduction over 100–150 seconds and notes gaps including macOS ARM, NAT, TCP/smoltcp, cookie load and runs past `REJECT_AFTER_TIME`. This passing Linux configuration narrows the risk but cannot disprove those untested cases: https://github.com/cloudflare/boringtun/issues/495#issuecomment-7052048278
+- This is interoperability evidence for one Linux kernel-peer setup, not security review or production VPN validation. It does not validate TUN adapters, routing, Windows/macOS/iOS integration, Network Extension behavior or the packaged Private Network feature.
 
 
 ## Interop harness CI follow-up — 2026-11-29
@@ -356,3 +355,11 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 - The first UAPI correction changed `WGDEVICE_A_PEERS` to 8 but the device listen-port attribute was also one too high. Corrected `WGDEVICE_A_LISTEN_PORT` to 6 (`FWMARK` is 7); the previous run still ended at kernel `EINVAL` before handshake.
+
+
+## Sustained-session interoperability result — 2026-11-29
+- Commit `bdb97f42146a39191924eead49470788c9d56120` is green across Desktop Core (Linux and Windows), Desktop App (Linux and Windows), iOS Simulator build and handoff enforcement. The opt-in Linux kernel WireGuard run passed: 1 test, 0 failures, 193.83 seconds.
+- The test used a real independent Linux kernel WireGuard peer and generic-netlink configuration, with encrypted ICMP traffic and BoringTun timer updates. It crossed the reported 15–30 second failure window and the 120-second rekey boundary. It did not use a `wg` executable or persist key/config files.
+- Remaining limits: single Linux runner/network configuration; no macOS ARM, NAT, TCP/smoltcp, cookie-load or `REJECT_AFTER_TIME` coverage; no iOS Network Extension or physical-iPhone validation. Keep BoringTun pinned and treat this as narrowed dependency risk, not proof of production suitability.
+- The previous hosted-runner setup limitation is resolved for this test by configuring the kernel peer directly through generic netlink. The earlier troubleshooting entries above are retained as history.
+- Recommended next task: physical-device validation of the already implemented local TLS P12 handoff. In parallel, real-account and interactive-vault validation remain open; the VPN design still needs platform integration work.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture proposal accepted for implementation planning on 2026-11-29. This document is a design specification, not an implemented VPN. No VPN tunnel, desktop service, router configuration, or iOS Network Extension has been added yet.
+Architecture proposal accepted for implementation planning on 2026-11-29. A BoringTun 0.7.1 development-only harness passed a 193.83-second Linux kernel WireGuard interoperability run. This is protocol-engine evidence only: the design remains unimplemented, with no VPN tunnel, desktop service, router configuration, or iOS Network Extension.
 
 ## Product requirement
 
@@ -101,7 +101,7 @@ The desktop must show a reachability diagnostic and explain exactly which condit
 
 ## Implementation milestones
 
-1. Prove a shared WireGuard engine and peer/server role in a small Rust harness on Linux and Windows; test iOS-target compilation and packet-flow integration separately.
+1. Extend protocol-engine interoperability coverage beyond the passing single Linux kernel-peer configuration, including known gaps; validate Windows/iOS targets and packet-flow integration separately.
 2. Implement the desktop tunnel adapter and overlay-only DevPortal service; add Linux TUN permission helper and Windows signed adapter installer.
 3. Implement the iOS Packet Tunnel extension and scoped route; obtain/verify Network Extension entitlement and Ad Hoc provisioning.
 4. Implement device pairing, QR/short-auth verification, per-peer lifecycle and revocation.
