@@ -109,8 +109,10 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let id = Uuid::new_v4().simple().to_string();
     let namespace = format!("devportal-{}", &id[..8]);
     let host_veth = format!("dph{}", &id[..8]);
-    let key_file = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo manifest directory")
-        + &format!("/target/devportal-wg-test-key-{}", &id[..8]);
+    let key_file = std::env::temp_dir()
+        .join(format!("devportal-wg-test-key-{}", &id[..8]))
+        .to_string_lossy()
+        .into_owned();
     let peer_veth = format!("dpp{}", &id[..8]);
     let network = TestNetwork {
         namespace,

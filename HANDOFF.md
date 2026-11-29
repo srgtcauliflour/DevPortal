@@ -277,3 +277,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Test-key visibility formatting correction — 2026-11-29
 - Commit `b2515f49007ba954d4ebd939d674bb6f8fc60b58` was rejected by rustfmt on two lines in the Linux integration test before Clippy or runtime tests.
 - Applied the exact CI formatter layout. The next Desktop Core run will exercise the updated readable test-key path.
+
+
+## Namespace key path correction — 2026-11-29
+- Commit `c5652cf9e89f9483d6fea1663b4fc030fc98969e` showed the namespace could not traverse the runner's `/home/runner/...` checkout path to read the key, even with mode 0644. This is consistent with the runner home-directory permissions, not a WireGuard protocol failure; no handshake ran.
+- Moved the transient mode-0644 deterministic test key to `/tmp`, which is traversable from the isolated namespace. It remains test-only, is removed at test exit, and is never logged or committed. Fresh CI is needed to validate this path.
