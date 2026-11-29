@@ -117,7 +117,14 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     .expect("write test key");
 
     sudo(&ip(&["modprobe", "wireguard"]));
-    sudo(&ip(&["ip", "link", "add", &network.interface, "type", "wireguard"]));
+    sudo(&ip(&[
+        "ip",
+        "link",
+        "add",
+        &network.interface,
+        "type",
+        "wireguard",
+    ]));
     sudo(&ip(&[
         "wg",
         "set",
@@ -267,7 +274,10 @@ fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
         "peer",
         &STANDARD.encode(iphone_public.as_bytes()),
         "endpoint",
-        &socket.local_addr().expect("read BoringTun UDP address").to_string(),
+        &socket
+            .local_addr()
+            .expect("read BoringTun UDP address")
+            .to_string(),
     ]));
     socket
         .set_read_timeout(Some(Duration::from_millis(25)))

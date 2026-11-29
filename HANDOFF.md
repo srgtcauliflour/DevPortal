@@ -291,3 +291,7 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 - Follow-up review caught and corrected an escaped-newline typo in the transient key writer. The host-namespace harness commit is `761c0e3dee564fd4ff25b45af4d0895b6094c944`; the corrected key-file content is included in this follow-up.
+
+
+## Host-namespace harness formatting follow-up — 2026-11-29
+- Commit `33cb947de3a42557c2ab9eea67b3b34e7f86fec2` corrected the test key newline; Linux and Windows Desktop Core both stopped at rustfmt, before Clippy or runtime. Applied the two reported formatter layouts. The interop run is still pending.
