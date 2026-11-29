@@ -163,10 +163,7 @@ mod tests {
 
     #[test]
     fn task_id_accepts_safe_values() {
-        assert_eq!(
-            TaskId::new("task_01-abc").unwrap().as_str(),
-            "task_01-abc"
-        );
+        assert_eq!(TaskId::new("task_01-abc").unwrap().as_str(), "task_01-abc");
     }
 
     #[test]
@@ -199,11 +196,9 @@ mod tests {
 
     #[test]
     fn transfer_cannot_skip_iphone_validation() {
-        assert!(
-            P12TaskState::OutputReady
-                .transition(P12TaskState::Completed)
-                .is_err()
-        );
+        assert!(P12TaskState::OutputReady
+            .transition(P12TaskState::Completed)
+            .is_err());
     }
 
     #[test]
@@ -211,11 +206,9 @@ mod tests {
         assert!(P12TaskState::Completed.is_terminal());
         assert!(P12TaskState::Cancelled.is_terminal());
         assert!(P12TaskState::Failed.is_terminal());
-        assert!(
-            P12TaskState::Completed
-                .transition(P12TaskState::Packaging)
-                .is_err()
-        );
+        assert!(P12TaskState::Completed
+            .transition(P12TaskState::Packaging)
+            .is_err());
     }
 
     #[test]

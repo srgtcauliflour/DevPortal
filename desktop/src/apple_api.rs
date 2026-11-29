@@ -18,7 +18,6 @@ use url::Url;
 const APPLE_API_ORIGIN: &str = "https://api.appstoreconnect.apple.com";
 const MAX_PAGES: usize = 20;
 const MAX_RECORDS: usize = 4_000;
-const PAGE_SIZE: usize = 200;
 
 /// A local App Store Connect API connection. Never derive Debug for this type.
 pub struct AppleApiCredentials {

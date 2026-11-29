@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest CI commit 522c453652ba9a327113a6c191586852b6f5ef5f: handoff guard passed; Rust core format check initially failed because the newly added Rust files were not rustfmt-normalised. A formatting and test-assertion correction is being committed now; compile/test and platform results must be rechecked on that follow-up.
+Latest CI commit 7d328880104449c3e87ab717003d02e2f29e3ffb: handoff guard passed; Rust core format check still identified three formatting differences in existing test assertions. The follow-up normalises those lines and removes an unused constant before compilation/lint/test results are evaluated.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -67,4 +67,4 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 522c453 added the desktop API client but Rust format validation failed; this follow-up fixes formatting and a test assertion that otherwise required Debug/PartialEq on secret-bearing credentials. Recheck the latest Actions before reporting.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 522c453 added the desktop API client; commit 7d32888 formatted the new module and changed credential error tests to avoid Debug/PartialEq on secret-bearing values. Rustfmt then flagged three compact assertions in lib.rs; the current follow-up fixes them and removes an unused constant. Recheck latest Actions before reporting.
