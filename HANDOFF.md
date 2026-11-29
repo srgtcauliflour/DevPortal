@@ -192,3 +192,5 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - This is a protocol-engine compatibility test only. It does not add a production VPN dependency, TUN adapter, UDP listener, route, service, iOS Network Extension or remote P12 path.
 - The published BoringTun crate is BSD-3-Clause and documents iOS and Windows library targets; the source exposes a per-peer `Tunn` API. Desktop TUN/UDP orchestration and server peer management remain platform adapter work. Do not treat this smoke test as security review or proof of complete platform integration.
 - Fresh Desktop Core Linux/Windows CI is required. The remote Private Network design and platform constraints are in `docs/PRIVATE-NETWORK.md`.
+
+- BoringTun smoke-test CI correction: Linux rustfmt required the two peer-constructor assignments on single lines. Corrected the formatting; rerun the Desktop Core workflow and inspect whether the handshake test itself passes on both Linux and Windows.

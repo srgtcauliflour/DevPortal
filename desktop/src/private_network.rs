@@ -19,10 +19,8 @@ mod tests {
 
         // WireGuard's per-peer Tunn is symmetric: one peer initiates and
         // the other authenticates/responds using its own static key.
-        let mut desktop_peer =
-            Tunn::new(desktop_secret, iphone_public, None, None, 1, None);
-        let mut iphone_peer =
-            Tunn::new(iphone_secret, desktop_public, None, None, 2, None);
+        let mut desktop_peer = Tunn::new(desktop_secret, iphone_public, None, None, 1, None);
+        let mut iphone_peer = Tunn::new(iphone_secret, desktop_public, None, None, 2, None);
 
         let mut packet = [0u8; 256];
         let initiation = match iphone_peer.format_handshake_initiation(&mut packet, false) {
