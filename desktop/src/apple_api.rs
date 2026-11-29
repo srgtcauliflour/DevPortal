@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn certificate_request_keeps_pem_csr_text_unmodified() {
         let csr =
-            "-----BEGIN CERTIFICATE REQUEST-----\\nQUJDRA==\\n-----END CERTIFICATE REQUEST-----\\n";
+            "-----BEGIN CERTIFICATE REQUEST-----\nQUJDRA==\n-----END CERTIFICATE REQUEST-----\n";
         let body = certificate_request_body(csr, AppleCertificateType::IosDevelopment);
         assert_eq!(body["data"]["type"], "certificates");
         assert_eq!(
