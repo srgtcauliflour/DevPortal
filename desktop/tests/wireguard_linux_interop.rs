@@ -22,7 +22,6 @@ const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 struct TestNetwork {
     namespace: String,
     host_veth: String,
-    key_file: String,
 }
 
 impl Drop for TestNetwork {
@@ -34,11 +33,6 @@ impl Drop for TestNetwork {
             .status();
         let _ = Command::new("sudo")
             .args(["ip", "netns", "del", self.namespace.as_str()])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = Command::new("sudo")
-            .args(["rm", "-f", self.key_file.as_str()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -135,25 +129,15 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let namespace = format!("devportal-{}", &id[..8]);
     let host_veth = format!("dph{}", &id[..8]);
     let peer_veth = format!("dpp{}", &id[..8]);
-    let key_file = std::env::temp_dir()
-        .join(format!("devportal-wg-{}-key", &id[..8]))
-        .to_string_lossy()
-        .into_owned();
-
     let network = TestNetwork {
         namespace,
         host_veth,
-        key_file,
     };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
-
-    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
-    sudo_with_input(&ip(&["tee", &network.key_file]), key_contents.as_bytes());
-    sudo(&ip(&["chmod", "600", &network.key_file]));
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&["ip", "netns", "add", &network.namespace]));
@@ -203,24 +187,14 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     ));
 
     let peer_key = STANDARD.encode(iphone_public.as_bytes());
-    sudo(&in_namespace(
-        &network.namespace,
-        &[
-            "wg",
-            "set",
-            "wg0",
-            "private-key",
-            &network.key_file,
-            "listen-port",
-            WG_PORT,
-            "peer",
-            &peer_key,
-            "allowed-ips",
-            "10.77.0.2/32",
-            "persistent-keepalive",
-            "25",
-        ],
-    ));
+    let configuration = format!(
+        "[Interface]\nPrivateKey = {}\nListenPort = {WG_PORT}\n\n[Peer]\nPublicKey = {peer_key}\nAllowedIPs = 10.77.0.2/32\nPersistentKeepalive = 25\n",
+        STANDARD.encode(desktop_secret.to_bytes())
+    );
+    sudo_with_input(
+        &in_namespace(&network.namespace, &["wg", "setconf", "wg0", "/dev/stdin"]),
+        configuration.as_bytes(),
+    );
     sudo(&in_namespace(
         &network.namespace,
         &["ip", "address", "add", "10.77.0.1/24", "dev", "wg0"],

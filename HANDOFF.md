@@ -257,3 +257,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Kernel interop key-file correction — 2026-11-29
 - The first Linux runtime attempt reached the new integration test after 23 core unit tests passed. The kernel namespace setup succeeded, but `wg set` could not open the non-root-owned key file from inside `ip netns exec` (`fopen: Permission denied`). No sustained traffic was sent.
 - Changed the test to pipe its deterministic, test-only private key to `sudo tee`, set mode 0600, and remove it with `sudo rm` during cleanup. The key is not printed or committed. Fresh Linux/Windows CI is required; the interoperability result remains unknown.
+
+
+## Kernel interop configuration stdin correction — 2026-11-29
+- CI confirmed that `wg set` could not read a temporary key file inside the disposable network namespace, even after creating it as root with mode 0600. The integration test stopped before handshake or sustained traffic.
+- Removed the key file. The harness now passes its deterministic test-only WireGuard config to `wg setconf` through stdin, so test key material is neither persisted nor printed. Fresh CI is required; the independent interop outcome is still unknown.
