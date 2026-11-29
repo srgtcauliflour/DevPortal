@@ -247,3 +247,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Interop harness CI follow-up — 2026-11-29
 - Initial CI for commit `a879cc24d306ea4cc9500f5f1858418471ee1b0c` caught rustfmt differences in the new Linux integration test before Clippy or test execution. This follow-up applies the formatter output and removes unused test imports; the checksum helper uses `as_chunks::<2>()` to avoid the repository's strict Clippy lint.
 - Fresh Linux and Windows Desktop Core CI is required. The 190-second Linux kernel WireGuard session has not run yet.
+
+
+## Interop harness formatting correction — 2026-11-29
+- Commit `6c6874e06a4692295eaa1475c9ff149415cdf619` passed source checkout but both Desktop Core formatting checks identified two more rustfmt layouts in the checksum fold and timer packet send. Clippy and runtime tests were not reached.
+- Applied the exact CI formatter output. The 190-second kernel WireGuard test remains pending fresh CI.

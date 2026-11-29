@@ -213,9 +213,9 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
 
 fn checksum(bytes: &[u8]) -> u16 {
     let (words, remainder) = bytes.as_chunks::<2>();
-    let mut sum = words.iter().fold(0u32, |sum, word| {
-        sum + u16::from_be_bytes(*word) as u32
-    });
+    let mut sum = words
+        .iter()
+        .fold(0u32, |sum, word| sum + u16::from_be_bytes(*word) as u32);
     if let [last] = remainder {
         sum += u32::from(*last) << 8;
     }
@@ -298,7 +298,9 @@ fn send_timer_packet(
 ) -> Result<(), String> {
     let mut buffer = [0u8; 2048];
     if let TunnResult::WriteToNetwork(packet) = tunnel.update_timers(&mut buffer) {
-        socket.send_to(packet, peer).map_err(|error| error.to_string())?;
+        socket
+            .send_to(packet, peer)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }
