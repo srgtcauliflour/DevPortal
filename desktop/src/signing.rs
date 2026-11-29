@@ -1,7 +1,10 @@
 //! Local P-256 software-key and PKCS#10 CSR generation.
 use p256::{ecdsa::SigningKey, pkcs8::DecodePrivateKey};
 use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
-use x509_parser::{prelude::{FromDer, X509Certificate}, public_key::PublicKey};
+use x509_parser::{
+    prelude::{FromDer, X509Certificate},
+    public_key::PublicKey,
+};
 use zeroize::Zeroizing;
 
 pub struct GeneratedSigningRequest {
