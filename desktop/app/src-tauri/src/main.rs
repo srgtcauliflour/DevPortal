@@ -469,7 +469,9 @@ fn main() {
             refresh_team_inventory,
             remove_apple_account,
             generate_signing_csr,
-            issue_apple_certificate
+            issue_apple_certificate,
+            export_signing_p12,
+            send_signing_p12_to_iphone
         ])
         .run(tauri::generate_context!())
         .expect("failed to launch DevPortal desktop");
