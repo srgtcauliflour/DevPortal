@@ -252,3 +252,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Interop harness formatting correction — 2026-11-29
 - Commit `6c6874e06a4692295eaa1475c9ff149415cdf619` passed source checkout but both Desktop Core formatting checks identified two more rustfmt layouts in the checksum fold and timer packet send. Clippy and runtime tests were not reached.
 - Applied the exact CI formatter output. The 190-second kernel WireGuard test remains pending fresh CI.
+
+
+## Kernel interop key-file correction — 2026-11-29
+- The first Linux runtime attempt reached the new integration test after 23 core unit tests passed. The kernel namespace setup succeeded, but `wg set` could not open the non-root-owned key file from inside `ip netns exec` (`fopen: Permission denied`). No sustained traffic was sent.
+- Changed the test to pipe its deterministic, test-only private key to `sudo tee`, set mode 0600, and remove it with `sudo rm` during cleanup. The key is not printed or committed. Fresh Linux/Windows CI is required; the interoperability result remains unknown.

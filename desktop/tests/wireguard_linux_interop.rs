@@ -6,10 +6,8 @@ use boringtun::{
     x25519::{PublicKey, StaticSecret},
 };
 use std::{
-    fs::OpenOptions,
-    io,
+    io::{self, Write},
     net::{SocketAddr, UdpSocket},
-    os::unix::fs::OpenOptionsExt,
     process::{Child, Command, ExitStatus, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -30,12 +28,20 @@ struct TestNetwork {
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         let _ = Command::new("sudo")
-            .args(["ip", "netns", "del", self.namespace.as_str()])
+            .args(["ip", "link", "del", self.host_veth.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .status();
         let _ = Command::new("sudo")
-            .args(["ip", "link", "del", self.host_veth.as_str()])
+            .args(["ip", "netns", "del", self.namespace.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .status();
-        let _ = std::fs::remove_file(&self.key_file);
+        let _ = Command::new("sudo")
+            .args(["rm", "-f", self.key_file.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
     }
 }
 
@@ -81,6 +87,29 @@ fn sudo(args: &[String]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
+fn sudo_with_input(args: &[String], input: &[u8]) {
+    let mut child = Command::new("sudo")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|error| panic!("failed to start sudo: {error}"));
+    child
+        .stdin
+        .take()
+        .expect("sudo stdin")
+        .write_all(input)
+        .expect("write root-owned test key");
+    let output = child.wait_with_output().expect("wait for sudo");
+    assert!(
+        output.status.success(),
+        "sudo {} failed: {}",
+        args.join(" "),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 fn ip(args: &[&str]) -> Vec<String> {
     args.iter().map(|value| (*value).to_owned()).collect()
 }
@@ -123,15 +152,8 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let iphone_public = PublicKey::from(&iphone_secret);
 
     let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
-    let mut key_options = OpenOptions::new();
-    key_options.write(true).create_new(true).mode(0o600);
-    std::io::Write::write_all(
-        &mut key_options
-            .open(&network.key_file)
-            .expect("create protected test key"),
-        key_contents.as_bytes(),
-    )
-    .expect("write protected test key");
+    sudo_with_input(&ip(&["tee", &network.key_file]), key_contents.as_bytes());
+    sudo(&ip(&["chmod", "600", &network.key_file]));
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&["ip", "netns", "add", &network.namespace]));
