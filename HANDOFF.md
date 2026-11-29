@@ -3,8 +3,8 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Current desktop-shell CI: Linux Tauri executable build passed (run 46207825572); Windows failed because the ICO generated in the first icon repair used PNG-compressed icon frames rejected by Windows RC.EXE (RC2176). A classic DIB-format ICO has now replaced it; the next Windows build is pending.
-Previous verified implementation baseline: acfc027b3eb5771d01e8c16bed552a55255bf883 (Linux Tauri executable, Rust core, iOS Simulator and handoff guard passed; Windows Tauri build failed on ICO format)
+Latest verified main before this milestone: 18d7479323851377b6d187145ab0c63878375202 (iOS Simulator, Rust core, Linux/Windows Tauri builds and handoff guard all passed).
+Current milestone: desktop Rust App Store Connect API client added in this commit; CI validation is pending.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -23,9 +23,20 @@ Implemented in apps/ios/DevPortal: SwiftUI navigation; multiple App Store Connec
 Not yet verified or implemented: real Apple-account validation; CMS profile parsing and complete installability validation; returned PC P12 handoff; native P12 export from Security.framework identity; signed installable IPA. iOS CI is Simulator only.
 
 ## Desktop status
-Implemented: Rust domain core in desktop/src/lib.rs; safe task IDs; P12 lifecycle state machine requiring iPhone validation before completion; SHA-256 and transfer-size metadata validation; unit tests; Tauri 2 shell in desktop/app with local static UI and navigation for accounts, inventory, certificates, profiles, signing and pairing. Capability allowlist currently only core:default. No filesystem, shell, network or credential permissions. Desktop Actions workflow builds Linux and Windows executables.
+Implemented:
+- Rust domain core in desktop/src/lib.rs, safe task IDs and P12 lifecycle state machine requiring iPhone validation before completion.
+- desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 PEM validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirect disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors.
+- Unit tests for JWT header/claims and raw 64-byte ES256 signature verification, invalid credential metadata, pagination allowlist and Apple resource decoding.
+- Tauri 2 shell with local static UI and navigation.
+- Linux and Windows desktop executable CI builds pass.
 
-Not implemented: Apple API/JWT client; account/team management; Linux Secret Service or Windows Credential Manager integration; key/CSR/certificate workflows; P12 import/export; CMS profile parser; signing package engine; QR/TLS pairing and artifact transfer; installer packaging/signing. The UI is a shell, not working account/signing functionality.
+Not implemented:
+- Desktop account/team management UI and Tauri commands wiring the API client.
+- Linux Secret Service or Windows Credential Manager integration.
+- Key/CSR/certificate workflows; P12 import/export; CMS profile parser; signing package engine.
+- QR/TLS pairing and artifact transfer; installer packaging/signing.
+- Real Apple-account API validation. Library unit tests do not prove credentials or live Apple access.
+- Do not put .p8 material in browser storage or logs. Credentials currently exist only as an in-memory Rust type; no persistence/UI exists.
 
 ## Pairing specification
 docs/PAIRING-PROTOCOL.md is design only: user-started listener, short-lived QR pairing, TLS 1.3, pinned peer identity, per-task approval, bounded chunk transfer, digest checks, cancellation, P12 return and iPhone-side validation. No transport is implemented.
@@ -35,21 +46,21 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 
 ## Repository map
 - apps/ios: native SwiftUI app.
-- desktop/src/lib.rs: Rust domain core.
+- desktop/src/lib.rs: Rust domain core and public module exports.
+- desktop/src/apple_api.rs: Apple JWT and read-only inventory client.
 - desktop/app: Tauri desktop shell.
 - .github/workflows/ios-build.yml: Simulator build, not IPA.
 - .github/workflows/desktop-core.yml: Rust core checks.
 - .github/workflows/desktop-app.yml: Linux/Windows shell executable build.
 - .github/workflows/handoff-required.yml: requires HANDOFF.md update in every push/PR.
-- desktop/app/src-tauri/icons/icon.png and icon.ico: original DevPortal desktop application icon assets.
-- docs/ARCHITECTURE.md, docs/PAIRING-PROTOCOL.md, docs/ROADMAP.md.
+- docs/ARCHITECTURE.md, docs/PAIRING-PROTOCOL.md, docs/ROADMAP.md, docs/APPLE-API.md.
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Verify Windows Tauri build with the corrected classic DIB ICO; fix any remaining errors until both desktop platforms are green.
-2. Add desktop Apple API client, shared API models, multi-account/team UI and permission/error handling.
-3. Add OS-native vault adapters; fail closed if unavailable, with no plaintext fallback.
-4. Implement desktop P-256 key/CSR/certificate and interoperable password-protected PKCS#12 workflows.
+1. Complete and verify CI for this Apple API module on Linux and Windows; fix compilation, formatting, lint or test failures until green.
+2. Add OS-native credential vault adapters (Linux Secret Service, Windows Credential Manager), with fail-closed behavior and no plaintext fallback.
+3. Add secure Tauri commands and native account UI for multi-account connections; import .p8 only through a native file picker into OS vault, and call read-only inventory.
+4. Add desktop key/CSR/certificate and interoperable password-protected P12 workflows.
 5. Implement CMS profile parser/validator and complete signing packages.
 6. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
 7. Add installer packaging, signing, SBOM, threat-model review and release hardening.
@@ -57,7 +68,4 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Latest CI on acfc027: Linux Tauri executable passed and artifact uploaded; Windows Tauri failed with RC2176 on the ICO format. Desktop Core, iOS Simulator and handoff guard passed. Corrected DIB ICO is committed in the next repair; do not claim Windows green until the new run passes.
-
-## Instructions to next contributor
-Read HANDOFF, README, ROADMAP, ARCHITECTURE, PAIRING-PROTOCOL, SECURITY and the desktop ADR. Fetch current main and latest Actions before edits. Preserve no-hosted-service and multi-client requirements. Keep sensitive operations in Rust/native secure APIs. Add security tests. Update this file and verify CI before reporting success.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. At previous main 18d7479, iOS Simulator, Rust core, Linux and Windows Tauri executable builds and handoff guard all passed. The current API module is not yet CI-verified or live-account-validated.

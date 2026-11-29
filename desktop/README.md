@@ -3,10 +3,12 @@
 The desktop product uses Tauri 2 + Rust. The Rust domain core is in this directory's root crate; the first Tauri application shell is in app/.
 
 ## Current status
-- Rust domain core: P12 task lifecycle and validation, tested on Linux and Windows.
-- Tauri application: initial cross-platform shell with local navigation and bundled PNG/ICO application icons. Linux build passed. Windows RC.EXE rejected the first PNG-compressed ICO (RC2176); a classic DIB-format ICO is now committed and Windows verification is pending.
-- Not connected yet: Apple API, account credentials, OS vault, certificates, P12 processing, provisioning profiles or pairing.
-- Installer packaging remains disabled; icon assets are now present, but installer metadata/signing and packaging are separate work.
+- Rust domain core: P12 task lifecycle and validation, plus a direct read-only App Store Connect client.
+- Apple API client: PKCS#8 P-256 credential validation, ES256 JWT, HTTPS-only requests, fixed Apple origin, bounded pagination and read-only devices/certificates/profiles/Bundle IDs.
+- Tests cover JWT claims/signature, invalid credential metadata, Apple pagination URL restrictions and resource decoding.
+- Tauri application: cross-platform shell with local navigation. Linux and Windows executable builds pass.
+- Not connected yet: desktop account UI, native OS credential vault, Tauri API commands, certificates, P12 processing, provisioning profile creation or pairing.
+- Installer packaging remains disabled; installer metadata/signing and packaging are separate work.
 
 ## Requirements
 Rust stable, Node.js 22+ and npm. Linux requires GTK 3, WebKit2GTK 4.1, librsvg, OpenSSL and the native build dependencies listed in Actions. Windows requires Microsoft C++ Build Tools and WebView2 runtime.

@@ -1,7 +1,7 @@
 //! Platform-neutral domain primitives for DevPortal.
-//! This crate intentionally has no UI, network client, credential store, or
-//! cryptographic implementation yet. Those boundaries will be added behind
-//! explicit interfaces and tested independently.
+//! Network access is isolated in the explicit Apple API client module.
+
+pub mod apple_api;
 
 use std::fmt;
 
@@ -15,9 +15,7 @@ impl TaskId {
         let value = value.into();
         if value.is_empty()
             || value.len() > 128
-            || !value
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            || !value.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
         {
             return Err(ValidationError::InvalidTaskId);
         }
@@ -26,73 +24,50 @@ impl TaskId {
 
     /// Return the opaque identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+    pub fn as_str(&self) -> &str { &self.0 }
 }
 
 /// Origin of the private key used to create a P12 identity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum KeyOrigin {
-    IphoneSoftwareKey,
-    DesktopSoftwareKey,
-}
+pub enum KeyOrigin { IphoneSoftwareKey, DesktopSoftwareKey }
 
 /// Explicit P12 task lifecycle. Transfer alone can never mark a task complete.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum P12TaskState {
-    Created,
-    AwaitingUserApproval,
-    KeyMaterialAuthorised,
-    CertificateAvailable,
-    Packaging,
-    OutputReady,
-    ReturningToIphone,
-    ValidatingOnIphone,
-    Completed,
-    Cancelled,
-    Failed,
+    Created, AwaitingUserApproval, KeyMaterialAuthorised, CertificateAvailable,
+    Packaging, OutputReady, ReturningToIphone, ValidatingOnIphone, Completed, Cancelled, Failed,
 }
 
 impl P12TaskState {
     /// Check whether a requested state transition is legal.
     pub fn transition(self, next: Self) -> Result<Self, StateTransitionError> {
         use P12TaskState::*;
-        let allowed = matches!(
-            (self, next),
+        let allowed = matches!((self, next),
             (Created, AwaitingUserApproval)
-                | (AwaitingUserApproval, KeyMaterialAuthorised)
-                | (KeyMaterialAuthorised, CertificateAvailable)
-                | (CertificateAvailable, Packaging)
-                | (Packaging, OutputReady)
-                | (OutputReady, ReturningToIphone)
-                | (ReturningToIphone, ValidatingOnIphone)
-                | (ValidatingOnIphone, Completed)
-                | (Created, Cancelled)
-                | (AwaitingUserApproval, Cancelled)
-                | (KeyMaterialAuthorised, Cancelled)
-                | (CertificateAvailable, Cancelled)
-                | (Packaging, Cancelled)
-                | (OutputReady, Cancelled)
-                | (ReturningToIphone, Cancelled)
-                | (ValidatingOnIphone, Cancelled)
-                | (Created, Failed)
-                | (AwaitingUserApproval, Failed)
-                | (KeyMaterialAuthorised, Failed)
-                | (CertificateAvailable, Failed)
-                | (Packaging, Failed)
-                | (OutputReady, Failed)
-                | (ReturningToIphone, Failed)
-                | (ValidatingOnIphone, Failed)
-        );
-        if allowed {
-            Ok(next)
-        } else {
-            Err(StateTransitionError {
-                from: self,
-                to: next,
-            })
-        }
+            | (AwaitingUserApproval, KeyMaterialAuthorised)
+            | (KeyMaterialAuthorised, CertificateAvailable)
+            | (CertificateAvailable, Packaging)
+            | (Packaging, OutputReady)
+            | (OutputReady, ReturningToIphone)
+            | (ReturningToIphone, ValidatingOnIphone)
+            | (ValidatingOnIphone, Completed)
+            | (Created, Cancelled)
+            | (AwaitingUserApproval, Cancelled)
+            | (KeyMaterialAuthorised, Cancelled)
+            | (CertificateAvailable, Cancelled)
+            | (Packaging, Cancelled)
+            | (OutputReady, Cancelled)
+            | (ReturningToIphone, Cancelled)
+            | (ValidatingOnIphone, Cancelled)
+            | (Created, Failed)
+            | (AwaitingUserApproval, Failed)
+            | (KeyMaterialAuthorised, Failed)
+            | (CertificateAvailable, Failed)
+            | (Packaging, Failed)
+            | (OutputReady, Failed)
+            | (ReturningToIphone, Failed)
+            | (ValidatingOnIphone, Failed));
+        if allowed { Ok(next) } else { Err(StateTransitionError { from: self, to: next }) }
     }
 
     /// Whether the task has reached a terminal state.
@@ -117,44 +92,27 @@ impl P12OutputExpectation {
         if bytes.len() != 64 || !bytes.iter().all(u8::is_ascii_hexdigit) {
             return Err(ValidationError::InvalidSha256Fingerprint);
         }
-        if self.maximum_bytes == 0 {
-            return Err(ValidationError::InvalidMaximumSize);
-        }
+        if self.maximum_bytes == 0 { return Err(ValidationError::InvalidMaximumSize); }
         Ok(())
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ValidationError {
-    InvalidTaskId,
-    InvalidSha256Fingerprint,
-    InvalidMaximumSize,
-}
+pub enum ValidationError { InvalidTaskId, InvalidSha256Fingerprint, InvalidMaximumSize }
 
 impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
 }
-
 impl std::error::Error for ValidationError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct StateTransitionError {
-    pub from: P12TaskState,
-    pub to: P12TaskState,
-}
+pub struct StateTransitionError { pub from: P12TaskState, pub to: P12TaskState }
 
 impl fmt::Display for StateTransitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "invalid P12 task transition: {:?} -> {:?}",
-            self.from, self.to
-        )
+        write!(f, "invalid P12 task transition: {:?} -> {:?}", self.from, self.to)
     }
 }
-
 impl std::error::Error for StateTransitionError {}
 
 #[cfg(test)]
@@ -168,37 +126,26 @@ mod tests {
 
     #[test]
     fn task_id_rejects_path_and_control_characters() {
-        assert_eq!(
-            TaskId::new("../secret"),
-            Err(ValidationError::InvalidTaskId)
-        );
+        assert_eq!(TaskId::new("../secret"), Err(ValidationError::InvalidTaskId));
         assert_eq!(TaskId::new("task\n1"), Err(ValidationError::InvalidTaskId));
     }
 
     #[test]
     fn task_must_be_validated_before_completion() {
         let path = [
-            P12TaskState::AwaitingUserApproval,
-            P12TaskState::KeyMaterialAuthorised,
-            P12TaskState::CertificateAvailable,
-            P12TaskState::Packaging,
-            P12TaskState::OutputReady,
-            P12TaskState::ReturningToIphone,
-            P12TaskState::ValidatingOnIphone,
-            P12TaskState::Completed,
+            P12TaskState::AwaitingUserApproval, P12TaskState::KeyMaterialAuthorised,
+            P12TaskState::CertificateAvailable, P12TaskState::Packaging,
+            P12TaskState::OutputReady, P12TaskState::ReturningToIphone,
+            P12TaskState::ValidatingOnIphone, P12TaskState::Completed,
         ];
         let mut state = P12TaskState::Created;
-        for next in path {
-            state = state.transition(next).unwrap();
-        }
+        for next in path { state = state.transition(next).unwrap(); }
         assert_eq!(state, P12TaskState::Completed);
     }
 
     #[test]
     fn transfer_cannot_skip_iphone_validation() {
-        assert!(P12TaskState::OutputReady
-            .transition(P12TaskState::Completed)
-            .is_err());
+        assert!(P12TaskState::OutputReady.transition(P12TaskState::Completed).is_err());
     }
 
     #[test]
@@ -206,27 +153,20 @@ mod tests {
         assert!(P12TaskState::Completed.is_terminal());
         assert!(P12TaskState::Cancelled.is_terminal());
         assert!(P12TaskState::Failed.is_terminal());
-        assert!(P12TaskState::Completed
-            .transition(P12TaskState::Packaging)
-            .is_err());
+        assert!(P12TaskState::Completed.transition(P12TaskState::Packaging).is_err());
     }
 
     #[test]
     fn output_expectation_checks_fingerprint_and_size() {
         let good = P12OutputExpectation {
-            certificate_sha256: "a".repeat(64),
-            maximum_bytes: 8 * 1024 * 1024,
+            certificate_sha256: "a".repeat(64), maximum_bytes: 8 * 1024 * 1024,
             expected_key_origin: KeyOrigin::IphoneSoftwareKey,
         };
         assert!(good.validate().is_ok());
         let bad = P12OutputExpectation {
-            certificate_sha256: "invalid".into(),
-            maximum_bytes: 100,
+            certificate_sha256: "invalid".into(), maximum_bytes: 100,
             expected_key_origin: KeyOrigin::DesktopSoftwareKey,
         };
-        assert_eq!(
-            bad.validate(),
-            Err(ValidationError::InvalidSha256Fingerprint)
-        );
+        assert_eq!(bad.validate(), Err(ValidationError::InvalidSha256Fingerprint));
     }
 }

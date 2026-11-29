@@ -4,7 +4,7 @@ Open-source, local-first Apple Developer account and signing manager.
 
 DevPortal has three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each communicates directly with Apple's supported services wherever technically possible. iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Desktop now has a Tauri 2 native application shell and tested Rust domain core. The shell is navigation only; Apple account, vault, signing and pairing functions are not connected. Linux desktop executable now builds and uploads successfully. Windows rejected the first ICO format (RC2176); a classic DIB-format ICO has been committed and awaits CI verification. Pairing and P12 return-to-iPhone remain specified but unimplemented.
+**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop executables both build successfully. The Rust desktop core now contains a tested, direct read-only App Store Connect API client for devices, certificates, profiles and Bundle IDs. The desktop UI is still a shell: account UI, OS credential vault and Tauri command wiring are not yet connected. Pairing and P12 return-to-iPhone remain specified but unimplemented.
 
 ## Principles
 - Standalone clients; no mandatory PC server or vendor-hosted backend.
@@ -18,13 +18,13 @@ DevPortal has three independent clients: a native iPhone/iPad app, a Linux deskt
 | Client | Current implementation | Secure storage target |
 |---|---|---|
 | iPhone/iPad | SwiftUI app; account connections, inventory, CSR/certificate flows, P12 import, provisioning profiles and ZIP builder | iOS device-only Keychain |
-| Linux | Tauri 2 shell, Rust domain core and CI build | Secret Service |
-| Windows | Tauri 2 shell, Rust domain core and CI build | Windows Credential Manager |
+| Linux | Tauri 2 shell, Rust domain core, direct read-only Apple API client | Secret Service (planned) |
+| Windows | Tauri 2 shell, Rust domain core, direct read-only Apple API client | Windows Credential Manager (planned) |
 
 The iOS Actions workflow builds for Simulator only, not a signed installable IPA. Real-account Apple API validation and physical-device signing/install testing remain separate tasks.
 
 ## Desktop
-The desktop shell uses Tauri 2, a Rust service/domain layer and local frontend assets. Initial navigation covers accounts, inventory, certificates, provisioning, signing packages and iPhone pairing. These feature areas remain placeholders until their services are implemented. See desktop/README.md and docs/decisions/0001-tauri-desktop-shell.md.
+The desktop shell uses Tauri 2, a Rust service/domain layer and local frontend assets. The Rust library can authenticate directly to Apple's API and read four inventory collections. The client is not yet wired to the UI or a secure OS credential vault. See desktop/README.md and docs/decisions/0001-tauri-desktop-shell.md.
 
 ## Certificates, P12 and provisioning
 iPhone can generate an exportable P-256 software key and CSR, request supported Apple certificates, verify the returned certificate against the local key, import password-protected P12 identities and create Development/Ad Hoc profiles through App Store Connect API. It can package an imported P12 and saved profile into a ZIP.
@@ -35,6 +35,6 @@ P12 export using an iPhone-generated private key is not implemented natively. Th
 Pairing is optional and user initiated. Intended design uses direct TLS 1.3, QR device identity confirmation, per-task approval and bounded transfer. No relay or mandatory cloud service. See docs/PAIRING-PROTOCOL.md.
 
 ## Development
-Desktop requirements and commands: desktop/README.md. Rust core checks: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo build --workspace --release.
+Desktop requirements and commands: desktop/README.md. Rust core checks: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo test --workspace`; `cargo build --workspace --release`.
 
 Before changing code, read HANDOFF.md, docs/ROADMAP.md, docs/ARCHITECTURE.md, docs/PAIRING-PROTOCOL.md and the desktop ADR. CI enforces handoff updates for every push/PR.
