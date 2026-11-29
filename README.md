@@ -4,7 +4,7 @@ Open-source, local-first Apple Developer account and signing manager.
 
 DevPortal is designed as three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each client communicates directly with Apple's supported services wherever technically possible. The iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-**Important:** the iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. The desktop currently has a tested Rust domain-core foundation, not a finished GUI application. Pairing and P12 return-to-iPhone are specified but not implemented yet.
+**Current status:** the iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. The desktop currently has a tested Rust domain-core foundation, not a finished GUI application. Pairing and P12 return-to-iPhone are specified but not implemented yet.
 
 ## Product principles
 
@@ -47,11 +47,11 @@ Pairing is optional. The intended design uses direct TLS 1.3, QR-based device id
 
 - `apps/ios/` — native SwiftUI iPhone app.
 - `desktop/` — Rust cross-platform desktop domain core; GUI is planned.
-- `.github/workflows/` — iOS simulator and Linux/Windows core CI.
+- `.github/workflows/` — iOS simulator and Linux/Windows core CI, plus a handoff freshness guard.
 - `docs/ARCHITECTURE.md` — product and platform architecture.
 - `docs/PAIRING-PROTOCOL.md` — secure handoff specification.
 - `docs/ROADMAP.md` — implementation milestones and status.
-- `HANDOFF.md` — canonical AI/contributor pickup guide, current state and mandatory update protocol.
+- `HANDOFF.md` — canonical AI/contributor pickup guide, project state and mandatory update protocol.
 - `SECURITY.md` — security policy.
 
 ## Development
@@ -72,6 +72,6 @@ For iOS project generation and simulator build, see [apps/ios/README.md](apps/io
 
 Before changing code, read [HANDOFF.md](HANDOFF.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PAIRING-PROTOCOL.md](docs/PAIRING-PROTOCOL.md) and [SECURITY.md](SECURITY.md).
 
-**Every code, test, dependency, architecture, UI or workflow change must update `HANDOFF.md` in the same commit/PR.** Update the roadmap and this README when status or user-facing behaviour changes. The handoff file is contributor-maintained; it is not automatically updated by GitHub.
+**Every change must update `HANDOFF.md` in the same commit/PR.** GitHub Actions checks pushes and pull requests for a handoff update, so omissions are visible as a failed check. This is a CI guard, not a guarantee against repository administrators bypassing or disabling it. Update the roadmap and this README when status or user-facing behaviour changes.
 
 See [LICENSE](LICENSE) for Apache-2.0 terms.

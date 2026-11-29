@@ -1,0 +1,44 @@
+name: Require handoff update
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  handoff-required:
+    name: HANDOFF.md must be updated
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require HANDOFF.md in the change set
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            git fetch origin "$BASE_REF" --depth=1
+            changed_files="$(git diff --name-only "origin/$BASE_REF...$HEAD_SHA")"
+          else
+            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+              changed_files="$(git diff-tree --no-commit-id --name-only -r "$HEAD_SHA")"
+            else
+              changed_files="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
+            fi
+          fi
+
+          printf '%s\n' "$changed_files"
+          if ! grep -Fxq "HANDOFF.md" <<< "$changed_files"; then
+            echo "::error::Every change must update HANDOFF.md in the same push or pull request."
+            exit 1
+          fi

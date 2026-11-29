@@ -3,7 +3,7 @@
 > **Canonical pickup document.** Read this file before changing code. It is maintained for any AI assistant or human contributor who needs to continue the project without relying on chat history.
 >
 > **Last updated:** 2026-11-29  
-> **Last verified repository HEAD:** `84cafa1f2639f61fc10765cf552f8d108eef18be`  
+> **Last verified implementation/CI baseline:** `84cafa1f2639f61fc10765cf552f8d108eef18be`  
 > **Project:** [srgtcauliflour/DevPortal](https://github.com/srgtcauliflour/DevPortal)  
 > **License:** Apache-2.0
 
@@ -34,9 +34,9 @@ The desktop applications are not thin companion shells. They must work independe
 
 ## 2. Current verified state
 
-### Repository and latest CI
+### Repository and latest CI baseline
 
-- Latest verified main commit: `84cafa1f2639f61fc10765cf552f8d108eef18be`.
+- Implementation baseline: `84cafa1f2639f61fc10765cf552f8d108eef18be`.
 - Desktop workflow run [46206033495](https://github.com/srgtcauliflour/DevPortal/actions/runs/46206033495): **success** on both `ubuntu-latest` and `windows-latest`.
   - rustfmt check: passed.
   - Clippy: passed.
@@ -47,7 +47,7 @@ The desktop applications are not thin companion shells. They must work independe
   - iOS Simulator build: passed.
   - This is not a signed IPA and does not prove real-account Apple API behaviour or physical-device installation.
 
-Always re-check the current main SHA and latest workflow runs before making claims about CI. Later commits may supersede the results above.
+These are the CI results for the implementation baseline above. Always re-check the live main SHA and latest workflow runs before making claims about current CI or implementation status.
 
 ### iPhone implementation
 
@@ -133,16 +133,16 @@ Critical cryptographic distinction: sending a CSR from iPhone is not enough for 
 - `desktop/` — Rust cross-platform domain core (desktop GUI not yet started).
 - `.github/workflows/ios-build.yml` — iOS simulator build.
 - `.github/workflows/desktop-core.yml` — Linux/Windows Rust checks.
+- `.github/workflows/handoff-required.yml` — CI guard requiring HANDOFF.md to change with every push/PR change.
 - `docs/ARCHITECTURE.md` — product and platform architecture.
 - `docs/PAIRING-PROTOCOL.md` — iPhone/desktop handoff protocol design.
 - `docs/ROADMAP.md` — milestone checklist.
 - `SECURITY.md` — security reporting and handling policy.
 - `LICENSE` — Apache-2.0.
 - `README.md` — public project overview and contributor entry points.
+- `HANDOFF.md` — canonical AI/contributor pickup guide and update protocol.
 
 ## 4. Recommended next work
-
-Work in substantial, testable milestones. Recommended order:
 
 ### Next milestone A — Desktop GUI foundation
 
@@ -208,10 +208,12 @@ Before finishing any task:
 6. Update `README.md` when user-facing setup, supported features, limitations, platform status or contribution instructions change.
 7. Update `docs/ARCHITECTURE.md` and/or `docs/PAIRING-PROTOCOL.md` when design or security decisions change.
 8. Add migration notes for breaking changes and record new dependency/license decisions.
-9. Set **Last updated** and **Last verified repository HEAD** to the final commit SHA after the commit is created. If the SHA cannot be known until after creating the commit, make a follow-up documentation commit to record it; do not leave a stale SHA.
+9. Keep the implementation/CI baseline above tied to the commit whose checks were actually inspected. Report the final documentation commit separately in the work summary.
 10. In the final handoff summary, report the commit SHA, changed files, tests run and any unverified work.
 
-Do not claim this document is continuously self-updating. It is kept current by the contributor/AI completing each change and must be checked at the start and updated at the end of every work session.
+A GitHub Actions guard at `.github/workflows/handoff-required.yml` checks that every push and pull request includes a HANDOFF.md change. This catches omissions in CI; it cannot prevent someone with direct repository write access from bypassing normal review or disabling the workflow. Keep branch protections enabled where practical.
+
+Do not claim this document is continuously self-updating. It is kept current by the contributor/AI completing each change and is checked automatically in GitHub Actions.
 
 ## 6. Instructions for the next AI/contributor
 
