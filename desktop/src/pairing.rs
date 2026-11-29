@@ -6,11 +6,7 @@ use rustls::{
     ServerConfig,
 };
 use sha2::{Digest, Sha256};
-use std::{
-    net::SocketAddr,
-    sync::Arc,
-    time::Duration,
-};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -90,9 +86,8 @@ pub async fn start_p12_handoff(
     let tls_der = certified.cert.der().clone();
     let tls_fingerprint = hex_sha256(tls_der.as_ref());
     let certificate_fingerprint = hex_sha256(certificate_der);
-    let private_key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
-        certified.key_pair.serialize_der(),
-    ));
+    let private_key =
+        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(certified.key_pair.serialize_der()));
     let config = ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(vec![tls_der], private_key)
@@ -118,10 +113,13 @@ pub async fn start_p12_handoff(
             .map_err(|_| PairingError::Timeout)?
             .map_err(|_| PairingError::Transfer)?;
         let mut received_token = [0u8; TOKEN_BYTES];
-        timeout(Duration::from_secs(10), stream.read_exact(&mut received_token))
-            .await
-            .map_err(|_| PairingError::Timeout)?
-            .map_err(|_| PairingError::Transfer)?;
+        timeout(
+            Duration::from_secs(10),
+            stream.read_exact(&mut received_token),
+        )
+        .await
+        .map_err(|_| PairingError::Timeout)?
+        .map_err(|_| PairingError::Transfer)?;
         if !constant_time_equal(token.as_bytes(), &received_token) {
             return Err(PairingError::Authentication);
         }
@@ -169,8 +167,14 @@ mod tests {
 
     #[test]
     fn one_time_token_comparison_rejects_mismatch() {
-        assert!(constant_time_equal(b"0123456789abcdef", b"0123456789abcdef"));
-        assert!(!constant_time_equal(b"0123456789abcdef", b"0123456789abcdeg"));
+        assert!(constant_time_equal(
+            b"0123456789abcdef",
+            b"0123456789abcdef"
+        ));
+        assert!(!constant_time_equal(
+            b"0123456789abcdef",
+            b"0123456789abcdeg"
+        ));
         assert!(!constant_time_equal(b"short", b"longer"));
     }
 

@@ -142,3 +142,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - The iPhone sends the 32-character one-time token, reads the bounded transfer header and P12 bytes, verifies the P12 SHA-256 digest, then imports via Security.framework. It independently verifies the P12's P-256 key/certificate match and compares the Apple certificate fingerprint from the authenticated transfer header before storing the original P12 in device-only Keychain.
 - Added a Receive P12 screen with manual host/port/token/TLS-fingerprint entry and the existing P12 password prompt. The P12 password is not transferred to desktop and is cleared after the attempt. Added the iOS local-network usage description.
 - This first pairing UX is manual rather than QR-based. Simulator CI validates compilation only; local-network permission, pinned TLS handshake and actual iPhone Keychain persistence still require physical-device testing.
+
+- CI correction: applied rustfmt's required module ordering, import grouping and line wrapping to the new TLS pairing core.
