@@ -308,3 +308,7 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Root-owned transient WireGuard key attempt — 2026-11-29
 - Commit `e66f543bf5b9d71455b2ffb4900ad5aa271702d5` passed formatting and Clippy. The Linux integration test still failed before handshake because `wg setconf` could not open `/dev/stdin` (`fopen: Permission denied`).
 - For one final runner diagnostic, changed setup to create a mode-0600, root-owned deterministic key under `/run` with `sudo tee`, then pass its path to `wg set`; cleanup removes it. No protocol result has been obtained.
+
+
+## Root-owned key formatting correction — 2026-11-29
+- Commit `e8e403428eee02a798241dc670a65c8ee997c370` was stopped by rustfmt before Clippy or runtime tests; it wanted a multiline `TestNetwork` initializer. Applied the reported formatter layout. The `/run` key-file diagnostic remains untested.

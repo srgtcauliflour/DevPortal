@@ -113,7 +113,10 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let id = Uuid::new_v4().simple().to_string();
     let interface = format!("dpwg{}", &id[..8]);
     let key_file = format!("/run/devportal-wg-test-key-{}", &id[..8]);
-    let network = TestNetwork { interface, key_file };
+    let network = TestNetwork {
+        interface,
+        key_file,
+    };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
