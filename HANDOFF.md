@@ -303,3 +303,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 - Follow-up review corrected the config literal so the stdin data contains real line breaks in the WireGuard config format. No protocol result is available yet.
+
+
+## Root-owned transient WireGuard key attempt — 2026-11-29
+- Commit `e66f543bf5b9d71455b2ffb4900ad5aa271702d5` passed formatting and Clippy. The Linux integration test still failed before handshake because `wg setconf` could not open `/dev/stdin` (`fopen: Permission denied`).
+- For one final runner diagnostic, changed setup to create a mode-0600, root-owned deterministic key under `/run` with `sudo tee`, then pass its path to `wg set`; cleanup removes it. No protocol result has been obtained.

@@ -21,12 +21,18 @@ const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 
 struct TestNetwork {
     interface: String,
+    key_file: String,
 }
 
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         let _ = Command::new("sudo")
             .args(["ip", "link", "del", self.interface.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let _ = Command::new("sudo")
+            .args(["rm", "-f", self.key_file.as_str()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -75,27 +81,23 @@ fn sudo(args: &[String]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-fn sudo_with_input(args: &[String], input: &[u8]) -> String {
+fn sudo_write_file(path: &str, contents: &[u8]) {
     let mut child = Command::new("sudo")
-        .args(args)
+        .args(["tee", path])
         .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
+        .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .unwrap_or_else(|error| panic!("failed to start sudo: {error}"));
-    let mut stdin = child.stdin.take().expect("open sudo stdin");
-    std::io::Write::write_all(&mut stdin, input).expect("write WireGuard test config");
+        .unwrap_or_else(|error| panic!("failed to start sudo tee: {error}"));
+    let mut stdin = child.stdin.take().expect("open sudo tee stdin");
+    std::io::Write::write_all(&mut stdin, contents).expect("write test key");
     drop(stdin);
-    let output = child
-        .wait_with_output()
-        .expect("wait for sudo WireGuard config");
+    let output = child.wait_with_output().expect("wait for sudo tee");
     assert!(
         output.status.success(),
-        "sudo {} failed: {}",
-        args.join(" "),
+        "sudo tee failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 fn ip(args: &[&str]) -> Vec<String> {
@@ -110,18 +112,16 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
 
     let id = Uuid::new_v4().simple().to_string();
     let interface = format!("dpwg{}", &id[..8]);
-    let network = TestNetwork { interface };
+    let key_file = format!("/run/devportal-wg-test-key-{}", &id[..8]);
+    let network = TestNetwork { interface, key_file };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
-    let config = format!(
-        "[Interface]\nPrivateKey = {}\nListenPort = {}\n\n[Peer]\nPublicKey = {}\nAllowedIPs = 10.77.0.2/32\nPersistentKeepalive = 25\n",
-        STANDARD.encode(desktop_secret.to_bytes()),
-        WG_PORT,
-        STANDARD.encode(iphone_public.as_bytes())
-    );
+    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
+    sudo_write_file(&network.key_file, key_contents.as_bytes());
+    sudo(&ip(&["chmod", "600", &network.key_file]));
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&[
@@ -132,10 +132,21 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
         "type",
         "wireguard",
     ]));
-    sudo_with_input(
-        &ip(&["wg", "setconf", &network.interface, "/dev/stdin"]),
-        config.as_bytes(),
-    );
+    sudo(&ip(&[
+        "wg",
+        "set",
+        &network.interface,
+        "private-key",
+        &network.key_file,
+        "listen-port",
+        WG_PORT,
+        "peer",
+        &STANDARD.encode(iphone_public.as_bytes()),
+        "allowed-ips",
+        "10.77.0.2/32",
+        "persistent-keepalive",
+        "25",
+    ]));
     sudo(&ip(&[
         "ip",
         "address",
