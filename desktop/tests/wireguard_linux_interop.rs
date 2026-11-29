@@ -15,27 +15,21 @@ use std::{
 };
 use uuid::Uuid;
 
-const PEER_ADDR: &str = "198.18.10.2";
-const HOST_ADDR: &str = "198.18.10.1";
+const PEER_ADDR: &str = "127.0.0.1";
+const HOST_ADDR: &str = "127.0.0.1";
 const WG_PORT: &str = "51820";
 const SESSION_SECONDS: u64 = 190;
 const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 
 struct TestNetwork {
-    namespace: String,
-    host_veth: String,
+    interface: String,
     key_file: String,
 }
 
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         let _ = Command::new("sudo")
-            .args(["ip", "link", "del", self.host_veth.as_str()])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = Command::new("sudo")
-            .args(["ip", "netns", "del", self.namespace.as_str()])
+            .args(["ip", "link", "del", self.interface.as_str()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -89,17 +83,6 @@ fn ip(args: &[&str]) -> Vec<String> {
     args.iter().map(|value| (*value).to_owned()).collect()
 }
 
-fn in_namespace(namespace: &str, args: &[&str]) -> Vec<String> {
-    let mut values = vec![
-        "ip".to_owned(),
-        "netns".to_owned(),
-        "exec".to_owned(),
-        namespace.to_owned(),
-    ];
-    values.extend(args.iter().map(|value| (*value).to_owned()));
-    values
-}
-
 fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     assert!(
         std::env::var_os("DEVPORTAL_WG_INTEROP").is_some(),
@@ -107,16 +90,13 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     );
 
     let id = Uuid::new_v4().simple().to_string();
-    let namespace = format!("devportal-{}", &id[..8]);
-    let host_veth = format!("dph{}", &id[..8]);
+    let interface = format!("dpwg{}", &id[..8]);
     let key_file = std::env::temp_dir()
         .join(format!("devportal-wg-test-key-{}", &id[..8]))
         .to_string_lossy()
         .into_owned();
-    let peer_veth = format!("dpp{}", &id[..8]);
     let network = TestNetwork {
-        namespace,
-        host_veth,
+        interface,
         key_file,
     };
 
@@ -125,7 +105,7 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
 
-    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
+    let key_contents = format!("{}\\n", STANDARD.encode(desktop_secret.to_bytes()));
     let mut key_options = OpenOptions::new();
     key_options.write(true).create_new(true).mode(0o644);
     std::io::Write::write_all(
@@ -137,79 +117,39 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     .expect("write test key");
 
     sudo(&ip(&["modprobe", "wireguard"]));
-    sudo(&ip(&["ip", "netns", "add", &network.namespace]));
+    sudo(&ip(&["ip", "link", "add", &network.interface, "type", "wireguard"]));
     sudo(&ip(&[
-        "ip",
-        "link",
-        "add",
-        &network.host_veth,
-        "type",
-        "veth",
-        "peer",
-        "name",
-        &peer_veth,
-    ]));
-    sudo(&ip(&[
-        "ip",
-        "link",
+        "wg",
         "set",
-        &peer_veth,
-        "netns",
-        &network.namespace,
+        &network.interface,
+        "private-key",
+        &network.key_file,
+        "listen-port",
+        WG_PORT,
+        "peer",
+        &STANDARD.encode(iphone_public.as_bytes()),
+        "allowed-ips",
+        "10.77.0.2/32",
+        "persistent-keepalive",
+        "25",
     ]));
     sudo(&ip(&[
         "ip",
         "address",
         "add",
-        "198.18.10.1/24",
+        "10.77.0.1/24",
         "dev",
-        &network.host_veth,
+        &network.interface,
     ]));
-    sudo(&ip(&["ip", "link", "set", &network.host_veth, "up"]));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "link", "set", "lo", "up"],
-    ));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "address", "add", "198.18.10.2/24", "dev", &peer_veth],
-    ));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "link", "set", &peer_veth, "up"],
-    ));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "link", "add", "wg0", "type", "wireguard"],
-    ));
-
-    let peer_key = STANDARD.encode(iphone_public.as_bytes());
-    sudo(&in_namespace(
-        &network.namespace,
-        &[
-            "wg",
-            "set",
-            "wg0",
-            "private-key",
-            &network.key_file,
-            "listen-port",
-            WG_PORT,
-            "peer",
-            &peer_key,
-            "allowed-ips",
-            "10.77.0.2/32",
-            "persistent-keepalive",
-            "25",
-        ],
-    ));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "address", "add", "10.77.0.1/24", "dev", "wg0"],
-    ));
-    sudo(&in_namespace(
-        &network.namespace,
-        &["ip", "link", "set", "wg0", "up"],
-    ));
+    sudo(&ip(&["ip", "link", "set", &network.interface, "up"]));
+    sudo(&ip(&[
+        "ip",
+        "route",
+        "add",
+        "10.77.0.2/32",
+        "dev",
+        &network.interface,
+    ]));
 
     (network, iphone_secret, desktop_secret)
 }
@@ -319,6 +259,16 @@ fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
     let desktop_public = PublicKey::from(&desktop_secret);
     let peer: SocketAddr = format!("{PEER_ADDR}:{WG_PORT}").parse().unwrap();
     let socket = UdpSocket::bind(format!("{HOST_ADDR}:0")).expect("bind test UDP socket");
+    let iphone_public = PublicKey::from(&iphone_secret);
+    sudo(&ip(&[
+        "wg",
+        "set",
+        &_network.interface,
+        "peer",
+        &STANDARD.encode(iphone_public.as_bytes()),
+        "endpoint",
+        &socket.local_addr().expect("read BoringTun UDP address").to_string(),
+    ]));
     socket
         .set_read_timeout(Some(Duration::from_millis(25)))
         .expect("set UDP receive timeout");
@@ -354,11 +304,9 @@ fn boringtun_sustains_interoperability_with_linux_kernel_wireguard() {
 
     let ping = Command::new("sudo")
         .args([
-            "ip",
-            "netns",
-            "exec",
-            _network.namespace.as_str(),
             "ping",
+            "-I",
+            _network.interface.as_str(),
             "-n",
             "-q",
             "-i",

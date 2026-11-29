@@ -282,3 +282,9 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Namespace key path correction — 2026-11-29
 - Commit `c5652cf9e89f9483d6fea1663b4fc030fc98969e` showed the namespace could not traverse the runner's `/home/runner/...` checkout path to read the key, even with mode 0644. This is consistent with the runner home-directory permissions, not a WireGuard protocol failure; no handshake ran.
 - Moved the transient mode-0644 deterministic test key to `/tmp`, which is traversable from the isolated namespace. It remains test-only, is removed at test exit, and is never logged or committed. Fresh CI is needed to validate this path.
+
+
+## Host-namespace WireGuard interop harness — 2026-11-29
+- The `/tmp` key-file attempt in commit `79a2b7b6c2a87a44f0b36a2fc40370841118498c` still failed with `fopen: Permission denied` inside `ip netns exec`; formatting, Clippy and 23 core tests passed, but no handshake ran.
+- Simplified the harness to create a uniquely named kernel WireGuard interface directly in the isolated GitHub Actions runner namespace. This removes the extra mount namespace that blocked key reads while still testing BoringTun against Linux kernel WireGuard over real UDP.
+- The 190-second ping now routes through that kernel interface, and the ephemeral key is removed during cleanup. Fresh CI must confirm setup and sustained traffic before this is considered an interoperability result.
