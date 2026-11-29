@@ -150,3 +150,6 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - iOS receiver navigation correction: added the new Receive P12 screen to the main workspace list; tightened one-time-token validation to explicit ASCII hexadecimal checks and made the NWConnection ready-state continuation one-shot.
 
 - iOS CI correction: the Network.framework client now annotates checked-continuation return types explicitly, uses the modern SecTrustCopyCertificateChain API, and the receive form uses explicit SwiftUI Section header builders for compatibility with the project's Xcode toolchain.
+
+- Documentation follow-up: README, ROADMAP, ARCHITECTURE and PAIRING-PROTOCOL now describe the direct TLS 1.3 desktop-to-iPhone P12 transfer and its manual pinning UX; QR and iPhone-originated key export remain future work.
+- Password handling clarification: the desktop P12 password is typed into the desktop UI and crosses Tauri IPC to the native Rust command. It is not persisted or logged and is held in a zeroizing Rust buffer. P12 bytes never enter the webview.

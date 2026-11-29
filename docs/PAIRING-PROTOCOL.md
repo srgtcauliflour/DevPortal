@@ -1,7 +1,7 @@
 # iPhone ↔ Desktop Pairing and P12 Handoff
 
 ## Status
-Architecture specification only. Pairing and transfer are not implemented yet.
+Status: first desktop-created P12 return path is implemented in code. It uses manual peer-detail entry rather than QR and is awaiting CI and physical iPhone validation. iPhone-originated key export and remote/VPN pairing remain future work.
 
 ## Goals
 - Let the iPhone initiate desktop-only P12 operations and receive the completed P12 bytes.
@@ -47,7 +47,7 @@ Remote pairing is optional and later-stage. It uses the same authenticated proto
 Every task has a random task ID, protocol version, expiry, expected input/output types and human-readable summary. Require separate approval to send a private key, submit a CSR to Apple, create/overwrite a P12, return a P12, or retain/delete desktop key material. Never transfer Apple API private keys by default.
 
 ## P12 return validation
-Desktop returns the P12 plus a manifest containing task ID, protocol version, certificate SHA-256 fingerprint, serial number, validity dates, public-key algorithm/curve, expected account/team context, certificate type, output byte length and SHA-256 digest. The manifest is integrity-protected by the authenticated session.
+Desktop returns a 72-byte header containing P12 byte length, P12 SHA-256 digest and expected Apple certificate SHA-256 fingerprint, followed by the P12 bytes. The header and bytes are protected by the pinned TLS 1.3 session.
 
 iPhone independently parses the P12 with the user-entered password and verifies the expected identity count, private-key/certificate match, certificate fingerprint, validity period and successful re-open after saving. Only then may it persist the P12 and show success.
 
