@@ -3,8 +3,8 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Current desktop-shell CI: pending for this commit.
-Previous verified implementation baseline: 84cafa1f2639f61fc10765cf552f8d108eef18be
+Current desktop-shell CI: the first Tauri build attempt failed on both platforms because required icon assets were missing; the Rust core and iOS Simulator workflows passed. Icon assets have now been added and a rebuild is pending.
+Previous verified implementation baseline: 1bafeb02263fc2588cf5e05e5fbba46a29bf581d (Rust core + iOS Simulator + handoff guard passed; Tauri app build failed)
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -41,11 +41,12 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 - .github/workflows/desktop-core.yml: Rust core checks.
 - .github/workflows/desktop-app.yml: Linux/Windows shell executable build.
 - .github/workflows/handoff-required.yml: requires HANDOFF.md update in every push/PR.
+- desktop/app/src-tauri/icons/icon.png and icon.ico: original DevPortal desktop application icon assets.
 - docs/ARCHITECTURE.md, docs/PAIRING-PROTOCOL.md, docs/ROADMAP.md.
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Get Tauri building on Linux and Windows; fix CI until green.
+1. Re-run Tauri build on Linux and Windows with the new icon assets; fix any remaining packaging/build errors until green.
 2. Add desktop Apple API client, shared API models, multi-account/team UI and permission/error handling.
 3. Add OS-native vault adapters; fail closed if unavailable, with no plaintext fallback.
 4. Implement desktop P-256 key/CSR/certificate and interoperable password-protected PKCS#12 workflows.
@@ -56,7 +57,7 @@ Tauri 2 selected for the Linux/Windows shell. Rust remains the domain/service la
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Never claim CI green until live runs confirm it.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Latest pre-fix CI: Desktop Core success (46207088412), iOS Simulator success (46207088404), handoff guard success (46207088394), Tauri desktop failure (46207088414) due missing icon.png/icon.ico. Never claim CI green until live runs confirm it.
 
 ## Instructions to next contributor
 Read HANDOFF, README, ROADMAP, ARCHITECTURE, PAIRING-PROTOCOL, SECURITY and the desktop ADR. Fetch current main and latest Actions before edits. Preserve no-hosted-service and multi-client requirements. Keep sensitive operations in Rust/native secure APIs. Add security tests. Update this file and verify CI before reporting success.
