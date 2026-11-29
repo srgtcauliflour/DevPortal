@@ -46,12 +46,12 @@ mod tests {
         let generated = generate_p256_csr("DevPortal Test Certificate").unwrap();
         assert!(generated.private_key_pem.starts_with("-----BEGIN PRIVATE KEY-----"));
         assert!(generated.csr_pem.starts_with("-----BEGIN CERTIFICATE REQUEST-----"));
-        assert!(p256::ecdsa::SigningKey::from_pkcs8_pem(&generated.private_key_pem).is_ok());
+        assert!(p256::ecdsa::SigningKey::from_pkcs8_pem(generated.private_key_pem.as_str()).is_ok());
     }
 
     #[test]
     fn rejects_invalid_subject_labels() {
-        assert_eq!(generate_p256_csr("  ").unwrap_err(), SigningError::InvalidLabel);
+        assert!(matches!(generate_p256_csr("  "), Err(SigningError::InvalidLabel)));
         assert_eq!(generate_p256_csr("bad\nlabel").unwrap_err(), SigningError::InvalidLabel);
     }
 }
