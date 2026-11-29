@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. The first key/CSR CI attempt exposed an rcgen API mismatch: CertificateParams::new returns Result in rcgen 0.13.2. Current fix maps parameter construction errors to the sanitized CSR-generation error. Fresh CI validation is pending.
+Latest fully green commit: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. The first key/CSR CI attempt exposed an rcgen API mismatch: CertificateParams::new returns Result in rcgen 0.13.2. This is now handled. The next CI run also flagged a rustfmt-only line-wrap difference, which is corrected in this commit; fresh Linux/Windows core and desktop builds are pending.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -32,7 +32,7 @@ Implemented:
 - desktop/app/ui/index.html: multiple labelled account connections, secure import UI and read-only inventory view.
 - Account metadata is non-secret local app-data JSON; private API key bytes never enter the webview. File picker runs in a blocking task, import size is bounded at 64 KiB, max 50 accounts.
 - Tauri capability remains core:default only; no frontend filesystem, shell or broad network permissions.
-- Baseline commit 2b6dc53 passed all four workflows before the key/CSR milestone. The key/CSR milestone's initial CI failed in both platforms because rcgen 0.13.2 returns Result from CertificateParams::new; the fix is committed, and the new CI run must pass before this milestone is called green.
+- Baseline commit 2b6dc53 passed all four workflows before the key/CSR milestone. The key/CSR milestone's initial CI failed in both platforms because rcgen 0.13.2 returns Result from CertificateParams::new; the API fix and formatting correction are committed; the new CI run must pass before this milestone is called green.
 
 Not yet verified:
 - Live Apple-account inventory using a user's real API key and suitable role.
@@ -80,4 +80,4 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. On commit 1184814f, iOS Simulator and handoff enforcement passed; Desktop Core failed on both OSes and Desktop App failed on both OSes due to the rcgen CertificateParams::new Result handling. A corrective commit now handles that Result; await fresh workflows before marking the milestone green.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. On commit 1184814f, iOS Simulator and handoff enforcement passed; Desktop Core and Desktop App failed on both OSes due to rcgen CertificateParams::new Result handling. Commit 5289281 corrected the API use; its Linux core run then found only a rustfmt line-wrap difference. This commit applies rustfmt's exact wrap. Await fresh workflows before marking the milestone green.
