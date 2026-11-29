@@ -144,3 +144,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - This first pairing UX is manual rather than QR-based. Simulator CI validates compilation only; local-network permission, pinned TLS handshake and actual iPhone Keychain persistence still require physical-device testing.
 
 - CI correction: applied rustfmt's required module ordering, import grouping and line wrapping to the new TLS pairing core.
+
+- iOS project-generation correction: the local-network Info.plist setting was initially inserted as a literal escaped newline in project.yml. Replaced it with a real YAML line break so XcodeGen can parse the project.

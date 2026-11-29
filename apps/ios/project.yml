@@ -19,4 +19,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.devportal.app
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES\n        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "DevPortal connects directly to your paired desktop to receive a password-protected Apple signing identity."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "DevPortal connects directly to your paired desktop to receive a password-protected Apple signing identity."
