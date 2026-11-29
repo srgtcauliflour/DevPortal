@@ -6,10 +6,8 @@ use boringtun::{
     x25519::{PublicKey, StaticSecret},
 };
 use std::{
-    fs::OpenOptions,
     io,
     net::{SocketAddr, UdpSocket},
-    os::unix::fs::OpenOptionsExt,
     process::{Child, Command, ExitStatus, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -23,7 +21,6 @@ const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 
 struct TestNetwork {
     interface: String,
-    key_file: String,
 }
 
 impl Drop for TestNetwork {
@@ -33,7 +30,6 @@ impl Drop for TestNetwork {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
-        let _ = std::fs::remove_file(&self.key_file);
     }
 }
 
@@ -79,6 +75,29 @@ fn sudo(args: &[String]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
+fn sudo_with_input(args: &[String], input: &[u8]) -> String {
+    let mut child = Command::new("sudo")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|error| panic!("failed to start sudo: {error}"));
+    let mut stdin = child.stdin.take().expect("open sudo stdin");
+    std::io::Write::write_all(&mut stdin, input).expect("write WireGuard test config");
+    drop(stdin);
+    let output = child
+        .wait_with_output()
+        .expect("wait for sudo WireGuard config");
+    assert!(
+        output.status.success(),
+        "sudo {} failed: {}",
+        args.join(" "),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
 fn ip(args: &[&str]) -> Vec<String> {
     args.iter().map(|value| (*value).to_owned()).collect()
 }
@@ -91,30 +110,18 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
 
     let id = Uuid::new_v4().simple().to_string();
     let interface = format!("dpwg{}", &id[..8]);
-    let key_file = std::env::temp_dir()
-        .join(format!("devportal-wg-test-key-{}", &id[..8]))
-        .to_string_lossy()
-        .into_owned();
-    let network = TestNetwork {
-        interface,
-        key_file,
-    };
+    let network = TestNetwork { interface };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
-
-    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
-    let mut key_options = OpenOptions::new();
-    key_options.write(true).create_new(true).mode(0o644);
-    std::io::Write::write_all(
-        &mut key_options
-            .open(&network.key_file)
-            .expect("create test key"),
-        key_contents.as_bytes(),
-    )
-    .expect("write test key");
+    let config = format!(
+        "[Interface]\\nPrivateKey = {}\\nListenPort = {}\\n\\n[Peer]\\nPublicKey = {}\\nAllowedIPs = 10.77.0.2/32\\nPersistentKeepalive = 25\\n",
+        STANDARD.encode(desktop_secret.to_bytes()),
+        WG_PORT,
+        STANDARD.encode(iphone_public.as_bytes())
+    );
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&[
@@ -125,21 +132,10 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
         "type",
         "wireguard",
     ]));
-    sudo(&ip(&[
-        "wg",
-        "set",
-        &network.interface,
-        "private-key",
-        &network.key_file,
-        "listen-port",
-        WG_PORT,
-        "peer",
-        &STANDARD.encode(iphone_public.as_bytes()),
-        "allowed-ips",
-        "10.77.0.2/32",
-        "persistent-keepalive",
-        "25",
-    ]));
+    sudo_with_input(
+        &ip(&["wg", "setconf", &network.interface, "/dev/stdin"]),
+        config.as_bytes(),
+    );
     sudo(&ip(&[
         "ip",
         "address",
