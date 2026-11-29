@@ -63,7 +63,7 @@ struct ProvisioningView: View {
 
             Section("Signing certificate") {
                 if eligibleCertificates.isEmpty {
-                    Text("Load resources and ensure the account has a matching (profileType.requiredCertificateType) certificate.")
+                    Text("Load resources and ensure the account has a matching \\(profileType.requiredCertificateType) certificate.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(eligibleCertificates) { certificate in
@@ -118,10 +118,10 @@ struct ProvisioningView: View {
                 Section("Created profile") {
                     Label(createdProfile.name, systemImage: "checkmark.seal")
                     if let uuid = createdProfile.uuid {
-                        Text("UUID: (uuid)").font(.caption.monospaced()).textSelection(.enabled)
+                        Text("UUID: \\(uuid)").font(.caption.monospaced()).textSelection(.enabled)
                     }
                     if let expiry = createdProfile.expirationDate {
-                        Text("Expires (expiry.formatted(date: .long, time: .omitted))").font(.caption)
+                        Text("Expires \\(expiry.formatted(date: .long, time: .omitted))").font(.caption)
                     }
                     ShareLink(item: createdProfile.data,
                               preview: SharePreview(createdProfile.name + ".mobileprovision")) {
@@ -158,7 +158,7 @@ struct ProvisioningView: View {
             selectedBundleID = options.bundleIDs.first?.id ?? ""
             selectedCertificateIDs.removeAll()
             selectedDeviceIDs.removeAll()
-            infoMessage = "Loaded (options.bundleIDs.count) App IDs, (options.certificates.count) certificates and (options.devices.count) devices."
+            infoMessage = "Loaded \\(options.bundleIDs.count) App IDs, \\(options.certificates.count) certificates and \\(options.devices.count) devices."
         } catch { errorMessage = error.localizedDescription }
     }
 
