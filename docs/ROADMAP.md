@@ -1,10 +1,11 @@
 # Roadmap
 
 ## M0 — Open-source foundation
-- [x] Confirm local-first, independent-client direction.
-- [x] Define bring-your-own-credentials and multi-team account model.
+- [x] Apache 2.0 license and public repository.
+- [x] Local-first, bring-your-own-Apple-credentials model.
+- [x] Multi-account and multi-team connection model.
 - [x] Define iPhone standalone capability boundaries.
-- [x] Add iOS project generation and simulator CI workflow.
+- [ ] Publish cross-platform architecture and security model.
 
 ## M1 — Native iPhone account and inventory foundation
 - [x] SwiftUI navigation and account connection list.
@@ -20,12 +21,13 @@
 - [x] Build PKCS#10 certificate signing requests on-device.
 - [x] Store generated private keys in device-only Keychain items.
 - [x] Export CSR without exporting the private key.
-- [x] Associate issued certificate records with local signing-key and account references.
-- [x] Submit certificate creation requests and retrieve issued certificates (real-account validation pending).
+- [x] Request Apple Development and Distribution certificates.
+- [x] Verify returned certificate public key against the local private key.
 - [x] Import existing password-protected P12 files and validate P-256 identity/key matching.
-- [ ] Password-protected P12 export and interoperability tests.
+- [ ] Password-protected P12 export on iPhone (only if safely supported by native APIs).
+- [ ] Desktop P12 export for exportable software-key identities, with OpenSSL interoperability tests.
 - [x] Store imported P12 data in device-only Keychain; never persist its password.
-- [x] Use exportable software-key material for CSR issuance; Secure Enclave key export remains intentionally unsupported.
+- [x] Document that Secure Enclave private keys cannot be exported.
 
 ## M3 — Provisioning and signing packages
 - [x] iPhone UI to select App ID, matching certificate and registered devices.
@@ -37,26 +39,36 @@
 - [ ] Real-account validation of profile creation and installability.
 - [x] Build ZIP package with password-protected P12, profile and password-free manifest.
 - [x] Check profile expiry and registered-device association before packaging.
-- [x] Verify the P12 certificate fingerprint against the certificates selected for the profile.
+- [x] Verify P12 certificate fingerprint against the selected Apple certificate record.
 
 ## M4 — Device and identifier management
-- [ ] Register/list/update device status.
-- [ ] App IDs and supported capabilities.
-- [ ] Website handoff for device removal and unsupported operations.
+- [ ] Register devices through supported Apple APIs.
+- [ ] List devices and reflect enabled/disabled status.
+- [ ] Manage App IDs and supported capabilities.
+- [ ] Clearly identify Apple operations that require the Developer website.
 
-## M5 — Linux and Windows foundations
-- [ ] Desktop shell and local vault adapters.
-- [ ] Direct App Store Connect API integration.
-- [ ] Shared domain validation and contract tests.
-- [ ] No mandatory desktop daemon.
+## M5 — Linux and Windows full-featured desktop clients
+- [ ] Establish a native cross-platform desktop application architecture.
+- [ ] Direct App Store Connect API client and multi-account/team management.
+- [ ] Local encrypted credential vault and secure secret-entry flows.
+- [ ] Generate and retain exportable software private keys and CSRs.
+- [ ] Request certificates, match them to local keys, and create password-protected P12 files.
+- [ ] Import, inspect, validate and export existing P12 identities.
+- [ ] Create, inspect, validate and export provisioning profiles.
+- [ ] Register/manage devices and App IDs where Apple APIs permit.
+- [ ] Build and validate complete signing packages.
+- [ ] Feature parity with iPhone for all supported Apple operations.
+- [ ] Desktop-only workflows for operations blocked by iOS security/API limits.
+- [ ] No mandatory daemon, hosted backend, DevPortal account or third-party service.
 
-## M6 — Optional companion and CI handoff
-- [ ] Opt-in secure pairing.
-- [ ] Optional desktop filesystem/Xcode/CI handoff.
-- [ ] VPN-friendly remote connectivity.
-- [ ] No cloud account requirement.
+## M6 — Shared platform and optional handoff
+- [ ] Shared API models, validation rules and test fixtures across clients.
+- [ ] Opt-in encrypted local-network pairing for moving artifacts between a user's own devices.
+- [ ] Optional VPN-friendly remote pairing; never required for core operation.
+- [ ] Optional CI handoff and build integrations, with credentials controlled by the user.
 
 ## M7 — Release quality
-- [ ] Threat-model review.
+- [ ] Threat-model review and independent cryptographic review.
+- [ ] Automated tests for ZIP, CMS, PKCS#12 and certificate/profile matching.
 - [ ] Reproducible builds, signed releases and SBOM.
 - [ ] Localization, accessibility and user documentation.

@@ -16,7 +16,6 @@ struct ProvisioningProfileRecord: Codable, Identifiable {
     let createdAt: Date
 }
 
-/// Stores profile metadata in preferences and the signed profile bytes in device-only Keychain.
 @MainActor
 final class ProvisioningProfileStore: ObservableObject {
     @Published private(set) var records: [ProvisioningProfileRecord] = []
@@ -27,7 +26,7 @@ final class ProvisioningProfileStore: ObservableObject {
     init() { load() }
 
     func add(_ profile: CreatedProvisioningProfile, accountID: UUID, bundleID: String,
-             certificateIDs: [String], deviceIDs: [String]) throws {
+             bundleIdentifier: String, certificateIDs: [String], deviceIDs: [String]) throws {
         let localID = UUID()
         try vault.save(profile.data, account: localID.uuidString, service: service)
         let record = ProvisioningProfileRecord(
