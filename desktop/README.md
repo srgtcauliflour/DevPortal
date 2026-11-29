@@ -4,7 +4,7 @@ The desktop product uses Tauri 2 + Rust. The Rust domain core is in this directo
 
 ## Current status
 - Rust domain core: P12 task lifecycle and validation, tested on Linux and Windows.
-- Tauri application: initial cross-platform shell with local navigation and bundled PNG/ICO application icons. The first CI build failed because these assets were absent; corrected build is pending.
+- Tauri application: initial cross-platform shell with local navigation and bundled PNG/ICO application icons. Linux build passed. Windows RC.EXE rejected the first PNG-compressed ICO (RC2176); a classic DIB-format ICO is now committed and Windows verification is pending.
 - Not connected yet: Apple API, account credentials, OS vault, certificates, P12 processing, provisioning profiles or pairing.
 - Installer packaging remains disabled; icon assets are now present, but installer metadata/signing and packaging are separate work.
 
