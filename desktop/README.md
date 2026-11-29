@@ -1,16 +1,19 @@
-# DevPortal desktop foundation
+# DevPortal desktop clients
 
-The desktop client is being built as a cross-platform Rust application core for Linux and Windows. This crate is the platform-neutral domain layer; it intentionally has no UI, network listener, credential storage or cryptographic implementation yet.
+The desktop product uses Tauri 2 + Rust. The Rust domain core is in this directory's root crate; the first Tauri application shell is in app/.
 
-The first slice establishes a tested P12 task lifecycle and validates untrusted task metadata. Later slices add platform-specific encrypted credential vaults, direct Apple API access, key generation, PKCS#12 export, provisioning-profile inspection and authenticated iPhone handoff.
+## Current status
+- Rust domain core: P12 task lifecycle and validation, tested on Linux and Windows.
+- Tauri application: initial cross-platform shell with local navigation.
+- Not connected yet: Apple API, account credentials, OS vault, certificates, P12 processing, provisioning profiles or pairing.
+- Installer packaging is disabled until bundle metadata and icons are ready.
 
-No hosted DevPortal backend, relay, telemetry service or third-party account provider is part of the design. Open-source implementation libraries may be used locally where needed, subject to review and interoperability testing; they are not external service dependencies.
+## Requirements
+Rust stable, Node.js 22+ and npm. Linux requires GTK 3, WebKit2GTK 4.1, librsvg, OpenSSL and the native build dependencies listed in Actions. Windows requires Microsoft C++ Build Tools and WebView2 runtime.
 
-## Local development
+## Run
+From desktop/app run npm install, then npm run dev. Use npm run build to compile.
 
-Install the stable Rust toolchain, then run:
+Run core checks from desktop/: cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo build --workspace --release.
 
-    cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace
-    cargo build --workspace --release
+The frontend is static local content. Sensitive operations must be implemented in Rust and exposed through narrowly scoped Tauri commands. Never store API keys, private keys, P12 passwords or P12 bytes in browser storage or logs.
