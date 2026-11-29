@@ -1,2 +1,265 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-fn main() { tauri::Builder::default().run(tauri::generate_context!()).expect("failed to launch DevPortal desktop"); }
+
+use devportal_core::{
+    apple_api::{AppleApiClient, AppleApiCredentials, AppleResource},
+    credential_vault::{CredentialVault, VaultError},
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+use tauri::{AppHandle, Manager};
+use zeroize::Zeroizing;
+
+const MAX_P8_BYTES: u64 = 64 * 1024;
+const MAX_ACCOUNTS: usize = 50;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountRecord {
+    id: String,
+    label: String,
+    issuer_id: String,
+    key_id: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountSummary {
+    id: String,
+    label: String,
+    issuer_id: String,
+    key_id: String,
+}
+
+impl From<AccountRecord> for AccountSummary {
+    fn from(value: AccountRecord) -> Self {
+        Self {
+            id: value.id,
+            label: value.label,
+            issuer_id: value.issuer_id,
+            key_id: value.key_id,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InventorySummary {
+    account: AccountSummary,
+    devices: Vec<AppleResource>,
+    certificates: Vec<AppleResource>,
+    profiles: Vec<AppleResource>,
+    bundle_ids: Vec<AppleResource>,
+}
+
+fn metadata_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| "DevPortal local data directory is unavailable.".to_owned())?;
+    fs::create_dir_all(&directory)
+        .map_err(|_| "DevPortal could not initialise its local data directory.".to_owned())?;
+    Ok(directory.join("apple-accounts.json"))
+}
+
+fn load_accounts(path: &Path) -> Result<Vec<AccountRecord>, String> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|_| "Saved Apple account metadata is invalid.".to_owned()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(_) => Err("DevPortal could not read local account metadata.".to_owned()),
+    }
+}
+
+fn save_accounts(path: &Path, accounts: &[AccountRecord]) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(accounts)
+        .map_err(|_| "DevPortal could not encode account metadata.".to_owned())?;
+    let temporary = path.with_extension("json.tmp");
+    fs::write(&temporary, bytes)
+        .map_err(|_| "DevPortal could not save account metadata.".to_owned())?;
+    fs::rename(&temporary, path)
+        .map_err(|_| "DevPortal could not finish saving account metadata.".to_owned())
+}
+
+fn validate_account_fields(label: &str, issuer_id: &str, key_id: &str) -> Result<(), String> {
+    let label = label.trim();
+    if label.is_empty() || label.len() > 80 || label.chars().any(char::is_control) {
+        return Err("Enter an account label of 1–80 printable characters.".to_owned());
+    }
+    if issuer_id.trim().is_empty() || issuer_id.len() > 128 {
+        return Err("Enter a valid App Store Connect Issuer ID.".to_owned());
+    }
+    if key_id.trim().is_empty() || key_id.len() > 64 {
+        return Err("Enter a valid App Store Connect Key ID.".to_owned());
+    }
+    Ok(())
+}
+
+fn safe_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+}
+
+#[tauri::command]
+fn list_accounts(app: AppHandle) -> Result<Vec<AccountSummary>, String> {
+    let accounts = load_accounts(&metadata_path(&app)?)?;
+    Ok(accounts.into_iter().map(AccountSummary::from).collect())
+}
+
+#[tauri::command]
+async fn import_apple_account(
+    app: AppHandle,
+    label: String,
+    issuer_id: String,
+    key_id: String,
+) -> Result<AccountSummary, String> {
+    validate_account_fields(&label, &issuer_id, &key_id)?;
+    let path = metadata_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected = rfd::FileDialog::new()
+            .set_title("Import App Store Connect API key")
+            .add_filter("Apple API private key", &["p8"])
+            .pick_file()
+            .ok_or_else(|| "Import cancelled.".to_owned())?;
+
+        let metadata = fs::metadata(&selected)
+            .map_err(|_| "DevPortal could not read the selected key file.".to_owned())?;
+        if metadata.len() == 0 || metadata.len() > MAX_P8_BYTES {
+            return Err("The selected .p8 file is empty or exceeds 64 KiB.".to_owned());
+        }
+        let bytes = fs::read(&selected)
+            .map_err(|_| "DevPortal could not read the selected key file.".to_owned())?;
+        let pem = Zeroizing::new(
+            String::from_utf8(bytes)
+                .map_err(|_| "The selected .p8 file is not valid UTF-8 PEM.".to_owned())?,
+        );
+
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let validated = AppleApiCredentials::new(
+            issuer_id.clone(),
+            key_id.clone(),
+            pem.as_str().to_owned(),
+        )
+        .map_err(|_| "The selected key is not a valid PKCS#8 P-256 private key.".to_owned())?;
+        drop(validated);
+
+        let vault = CredentialVault::new().map_err(vault_error)?;
+        vault
+            .store_api_key(&id, pem.as_bytes())
+            .map_err(vault_error)?;
+
+        let mut accounts = load_accounts(&path)?;
+        if accounts.len() >= MAX_ACCOUNTS {
+            let _ = vault.delete_api_key(&id);
+            return Err("The maximum of 50 local Apple account connections has been reached.".to_owned());
+        }
+        let record = AccountRecord {
+            id,
+            label: label.trim().to_owned(),
+            issuer_id,
+            key_id,
+        };
+        accounts.push(record.clone());
+        if let Err(error) = save_accounts(&path, &accounts) {
+            let _ = vault.delete_api_key(&record.id);
+            return Err(error);
+        }
+        Ok(record.into())
+    })
+    .await
+    .map_err(|_| "The secure account import task could not be completed.".to_owned())?
+}
+
+#[tauri::command]
+async fn refresh_team_inventory(
+    app: AppHandle,
+    account_id: String,
+) -> Result<InventorySummary, String> {
+    if !safe_id(&account_id) {
+        return Err("The selected Apple account identifier is invalid.".to_owned());
+    }
+    let accounts = load_accounts(&metadata_path(&app)?)?;
+    let record = accounts
+        .into_iter()
+        .find(|account| account.id == account_id)
+        .ok_or_else(|| "The selected Apple account no longer exists.".to_owned())?;
+
+    let vault = CredentialVault::new().map_err(vault_error)?;
+    let stored = vault
+        .load_api_key(&record.id)
+        .map_err(vault_error)?;
+    let pem = Zeroizing::new(
+        String::from_utf8(stored.to_vec())
+            .map_err(|_| "The saved Apple API key is not valid UTF-8.".to_owned())?,
+    );
+    let credentials = AppleApiCredentials::new(
+        record.issuer_id.clone(),
+        record.key_id.clone(),
+        pem.as_str().to_owned(),
+    )
+    .map_err(|_| "The saved Apple API key is invalid. Re-import this connection.".to_owned())?;
+    let client = AppleApiClient::new(credentials)
+        .map_err(|_| "The Apple API client could not be initialised.".to_owned())?;
+    let inventory = client
+        .fetch_inventory()
+        .await
+        .map_err(|error| error.to_string())?;
+
+    Ok(InventorySummary {
+        account: record.into(),
+        devices: inventory.devices,
+        certificates: inventory.certificates,
+        profiles: inventory.profiles,
+        bundle_ids: inventory.bundle_ids,
+    })
+}
+
+#[tauri::command]
+fn remove_apple_account(app: AppHandle, account_id: String) -> Result<(), String> {
+    if !safe_id(&account_id) {
+        return Err("The selected Apple account identifier is invalid.".to_owned());
+    }
+    let path = metadata_path(&app)?;
+    let mut accounts = load_accounts(&path)?;
+    let original_len = accounts.len();
+    accounts.retain(|account| account.id != account_id);
+    if accounts.len() == original_len {
+        return Err("The selected Apple account no longer exists.".to_owned());
+    }
+    let vault = CredentialVault::new().map_err(vault_error)?;
+    vault.delete_api_key(&account_id).map_err(vault_error)?;
+    save_accounts(&path, &accounts)
+}
+
+fn vault_error(error: VaultError) -> String {
+    match error {
+        VaultError::Unavailable => {
+            "The operating-system credential store is unavailable or locked. Unlock it and try again.".to_owned()
+        }
+        VaultError::CredentialNotFound => {
+            "The saved API key is missing from the operating-system credential store.".to_owned()
+        }
+        VaultError::InvalidConnectionId => "The local account identifier is invalid.".to_owned(),
+        VaultError::InvalidSecret => "The API key file is empty or too large.".to_owned(),
+        VaultError::StorageOperationFailed => {
+            "The operating-system credential store could not complete the operation.".to_owned()
+        }
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            list_accounts,
+            import_apple_account,
+            refresh_team_inventory,
+            remove_apple_account
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to launch DevPortal desktop");
+}

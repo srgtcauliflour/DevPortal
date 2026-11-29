@@ -14,6 +14,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use url::Url;
+use zeroize::Zeroizing;
 
 const APPLE_API_ORIGIN: &str = "https://api.appstoreconnect.apple.com";
 const MAX_PAGES: usize = 20;
@@ -23,7 +24,7 @@ const MAX_RECORDS: usize = 4_000;
 pub struct AppleApiCredentials {
     pub issuer_id: String,
     pub key_id: String,
-    private_key_pem: String,
+    private_key_pem: Zeroizing<String>,
 }
 
 impl AppleApiCredentials {
@@ -44,18 +45,18 @@ impl AppleApiCredentials {
         Ok(Self {
             issuer_id,
             key_id,
-            private_key_pem,
+            private_key_pem: Zeroizing::new(private_key_pem),
         })
     }
 
     fn signing_key(&self) -> Result<SigningKey, AppleApiError> {
-        SigningKey::from_pkcs8_pem(&self.private_key_pem)
+        SigningKey::from_pkcs8_pem(self.private_key_pem.as_str())
             .map_err(|_| AppleApiError::InvalidCredentials)
     }
 }
 
 /// Deliberately generic Apple resource attributes; callers choose what to show.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
 pub struct AppleResource {
     pub id: String,
     #[serde(rename = "type")]
@@ -65,7 +66,7 @@ pub struct AppleResource {
 }
 
 /// Inventory is scoped to the API key/team context used to construct the client.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, serde::Serialize, PartialEq)]
 pub struct AppleTeamInventory {
     pub devices: Vec<AppleResource>,
     pub certificates: Vec<AppleResource>,

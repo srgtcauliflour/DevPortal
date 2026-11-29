@@ -28,11 +28,14 @@
 ## M5 — Linux and Windows desktop
 - [x] Rust core and Linux/Windows CI.
 - [x] P12 task lifecycle with validation-before-completion.
-- [x] Tauri 2 shell with local navigation.
-- [x] Linux and Windows executable build workflow.
-- [x] Rust App Store Connect ES256 authentication and read-only inventory client (library tested; not yet connected to UI or live account).
-- [x] Native Secret Service / Windows Credential Manager adapter (library tested; interactive desktop-session validation pending).
-- [ ] Multi-account/team UI and secure Tauri command wiring.
+- [x] Tauri 2 shell and Linux/Windows executable builds.
+- [x] Rust App Store Connect ES256 authentication and read-only inventory client.
+- [x] Native Secret Service / Windows Credential Manager adapter.
+- [x] Native .p8 file picker, credential validation and OS-vault import command.
+- [x] Multiple labelled Apple API connections with local non-secret metadata.
+- [x] Read-only desktop inventory UI for devices, certificates, Bundle IDs and profiles.
+- [ ] Live Apple-account validation and interactive OS-vault session testing.
+- [ ] Multi-account editing/connection health, account permission diagnostics.
 - [ ] Key generation, CSR, certificate issuance/matching and P12 import/export.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.
