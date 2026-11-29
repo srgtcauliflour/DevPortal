@@ -161,3 +161,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - README wording correction: the desktop P12 password is entered in the web UI and passed over Tauri IPC, so documentation now states accurately that only the P12 bytes are kept out of the webview.
 
 - Network exposure hardening: the one-shot handoff listener now binds to a selected RFC1918 private IPv4 interface only, rather than 0.0.0.0. It no longer listens on public or unrelated interfaces.
+
+- Desktop UI script correction: removed literal escaped newline tokens between P12 event handlers and ensured the P12 password fields are cleared in the native export handler's finally path, including failures.
