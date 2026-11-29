@@ -105,7 +105,7 @@ fn append_attr(attrs: &mut Vec<u8>, kind: u16, payload: &[u8]) {
     attrs.extend_from_slice(&length.to_le_bytes());
     attrs.extend_from_slice(&kind.to_le_bytes());
     attrs.extend_from_slice(payload);
-    while attrs.len() % 4 != 0 {
+    while !attrs.len().is_multiple_of(4) {
         attrs.push(0);
     }
 }
