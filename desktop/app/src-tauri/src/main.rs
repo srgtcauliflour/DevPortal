@@ -3,10 +3,12 @@
 use devportal_core::{
     apple_api::{AppleApiClient, AppleApiCredentials, AppleResource},
     credential_vault::{CredentialVault, VaultError},
+    signing::generate_p256_csr,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 use tauri::{AppHandle, Manager};
@@ -76,11 +78,14 @@ fn load_accounts(path: &Path) -> Result<Vec<AccountRecord>, String> {
 fn save_accounts(path: &Path, accounts: &[AccountRecord]) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(accounts)
         .map_err(|_| "DevPortal could not encode account metadata.".to_owned())?;
-    let temporary = path.with_extension("json.tmp");
-    fs::write(&temporary, bytes)
+    let parent = path.parent().ok_or_else(|| "DevPortal local data directory is invalid.".to_owned())?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|_| "DevPortal could not prepare account metadata storage.".to_owned())?;
+    temporary.write_all(&bytes)
         .map_err(|_| "DevPortal could not save account metadata.".to_owned())?;
-    fs::rename(&temporary, path)
-        .map_err(|_| "DevPortal could not finish saving account metadata.".to_owned())
+    temporary.persist(path)
+        .map_err(|_| "DevPortal could not finish saving account metadata.".to_owned())?;
+    Ok(())
 }
 
 fn validate_account_fields(label: &str, issuer_id: &str, key_id: &str) -> Result<(), String> {
@@ -236,6 +241,34 @@ fn remove_apple_account(app: AppHandle, account_id: String) -> Result<(), String
     save_accounts(&path, &accounts)
 }
 
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SigningCsrSummary {
+    signing_key_id: String,
+    csr_pem: String,
+    algorithm: String,
+}
+
+#[tauri::command]
+async fn generate_signing_csr(label: String) -> Result<SigningCsrSummary, String> {
+    if label.trim().is_empty() || label.trim().len() > 80 || label.chars().any(char::is_control) {
+        return Err("Enter a certificate label of 1–80 printable characters.".to_owned());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let generated = generate_p256_csr(&label)
+            .map_err(|_| "DevPortal could not generate the P-256 key and CSR.".to_owned())?;
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let vault = CredentialVault::new().map_err(vault_error)?;
+        vault.store_signing_key(&id, generated.private_key_pem.as_bytes()).map_err(vault_error)?;
+        Ok(SigningCsrSummary {
+            signing_key_id: id,
+            csr_pem: generated.csr_pem,
+            algorithm: "ECDSA P-256 / SHA-256".to_owned(),
+        })
+    }).await.map_err(|_| "The signing-key generation task could not be completed.".to_owned())?
+}
+
 fn vault_error(error: VaultError) -> String {
     match error {
         VaultError::Unavailable => {
@@ -258,8 +291,27 @@ fn main() {
             list_accounts,
             import_apple_account,
             refresh_team_inventory,
-            remove_apple_account
+            remove_apple_account,
+            generate_signing_csr
         ])
         .run(tauri::generate_context!())
         .expect("failed to launch DevPortal desktop");
+}
+
+#[cfg(test)]
+mod metadata_tests {
+    use super::*;
+
+    #[test]
+    fn metadata_save_replaces_existing_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("apple-accounts.json");
+        let first = vec![AccountRecord { id: "one".into(), label: "First".into(), issuer_id: "issuer".into(), key_id: "key1".into() }];
+        let second = vec![AccountRecord { id: "two".into(), label: "Second".into(), issuer_id: "issuer".into(), key_id: "key2".into() }];
+        save_accounts(&path, &first).unwrap();
+        save_accounts(&path, &second).unwrap();
+        let loaded = load_accounts(&path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, "two");
+    }
 }

@@ -36,7 +36,9 @@
 - [x] Read-only desktop inventory UI for devices, certificates, Bundle IDs and profiles.
 - [ ] Live Apple-account validation and interactive OS-vault session testing.
 - [ ] Multi-account editing/connection health, account permission diagnostics.
-- [ ] Key generation, CSR, certificate issuance/matching and P12 import/export.
+- [x] Generate exportable P-256 software keys and PKCS#10 CSRs; keep private keys in a separate native OS-vault namespace.
+- [ ] Apple certificate issuance and certificate-to-key matching.
+- [ ] Password-protected P12 creation/import/export.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.
 - [ ] No mandatory backend, daemon or third-party service.

@@ -3,8 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green baseline before current account UI integration: commit 68fb8d6ca65ed72a6222e602171827169fec064d. iOS Simulator, Linux and Windows Rust formatting/Clippy/tests/release builds, Linux and Windows Tauri executable builds, and handoff enforcement all passed.
-Current commit adds secure desktop account import, account metadata, removal and read-only inventory UI/commands. CI validation for this integration is pending; do not mark it green until all four workflows pass.
+Latest fully green commit before the key/CSR milestone: 2b6dc538f7bc5a9e4c37550004792666ca5238eb. iOS Simulator, Linux and Windows Rust formatting/Clippy/tests/release builds, Linux and Windows Tauri executable builds, and handoff enforcement all passed.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -27,7 +26,9 @@ Implemented:
 - Rust domain core in desktop/src/lib.rs, safe task IDs and P12 lifecycle state machine requiring iPhone validation before completion.
 - desktop/src/apple_api.rs: direct read-only App Store Connect client, PKCS#8 P-256 credential validation, ES256 JWT creation, devices/certificates/profiles/Bundle IDs inventory, HTTPS-only requests, fixed Apple origin, redirects disabled, 30-second timeout, trusted pagination host/path checks, 20-page/4,000-resource limits and sanitized errors. Private PEM is zeroizing in memory.
 - desktop/src/credential_vault.rs: OS-native binary credential storage via Windows Credential Manager and Linux Secret Service; fixed service namespace; validated per-connection IDs; zeroizing read buffers; fail-closed behavior without plaintext fallback.
-- desktop/app/src-tauri/src/main.rs: native .p8 file picker, Rust-side key validation, credential-vault write, account metadata persistence, list/remove commands and read-only inventory command.
+- desktop/app/src-tauri/src/main.rs: native .p8 file picker, Rust-side key validation, credential-vault write, account metadata persistence, list/remove commands, read-only inventory and CSR-generation command.
+- desktop/src/signing.rs: P-256 software key generation and PKCS#10 CSR generation. Private key is zeroizing in memory and written only to a separate OS-vault namespace; only CSR and opaque key ID reach the UI.
+- Account metadata uses same-directory temporary files and atomic persist/replace, with a regression test for repeated saves.
 - desktop/app/ui/index.html: multiple labelled account connections, secure import UI and read-only inventory view.
 - Account metadata is non-secret local app-data JSON; private API key bytes never enter the webview. File picker runs in a blocking task, import size is bounded at 64 KiB, max 50 accounts.
 - Tauri capability remains core:default only; no frontend filesystem, shell or broad network permissions.
@@ -36,7 +37,7 @@ Implemented:
 Not yet verified:
 - Live Apple-account inventory using a user's real API key and suitable role.
 - Interactive Secret Service on a logged-in Linux D-Bus desktop and Credential Manager in a real Windows user session.
-- Key generation/CSR/certificate creation, P12 import/export, CMS profile parsing and signing packages on desktop.
+- Apple certificate issuance/key matching, P12 import/export, CMS profile parsing and signing packages on desktop. Key generation and CSR generation are implemented but not yet CI-validated or Apple-account validated.
 - QR/TLS pairing and artifact transfer; installer packaging/signing.
 - Full desktop/iPhone feature parity. Do not imply Apple API or native-vault live validation from compilation/unit tests.
 
@@ -69,9 +70,9 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 - docs/decisions/0001-tauri-desktop-shell.md: framework decision.
 
 ## Next milestones
-1. Validate this integration on Linux/Windows CI; resolve all compile, lint and runtime build issues.
-2. Perform real Apple-account inventory validation and native-vault session tests with user-supplied credentials.
-3. Add desktop key generation, CSR, Apple certificate issuance/key matching and password-protected P12 creation/import/export.
+1. Validate the desktop key/CSR milestone on Linux/Windows CI; resolve compile, lint and runtime build issues.
+2. Perform real Apple-account inventory and native-vault session tests with user-supplied credentials.
+3. Add Apple certificate issuance, certificate-to-key matching and password-protected P12 creation/import/export.
 4. Implement CMS profile parser/validator and complete signing packages.
 5. Implement direct authenticated pairing and actual P12 return-to-iPhone, then independent validation and device-only Keychain persistence.
 6. Add installer packaging, signing, SBOM, threat-model review and release hardening.
@@ -79,4 +80,4 @@ Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. F
 ## Mandatory update protocol
 Every implementation, bug fix, refactor, dependency, workflow, UI, architecture or documentation change must update HANDOFF.md in the same commit/PR. Update date, verified state, file map, CI evidence, limitations and next steps. Update README/ROADMAP when public status changes. CI enforces this.
 
-Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. The baseline 68fb8d6 passed iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. Current account integration has not yet passed CI.
+Never mark a placeholder complete. Distinguish implemented, tested, Apple-account validated and physical-device validated. Simulator build is not an IPA. Desktop compilation is not an installer. Commit 2b6dc53 passed all four workflows: iOS Simulator, Rust core checks on Linux/Windows, Tauri executable builds on Linux/Windows and handoff enforcement. The desktop key/CSR milestone is the next validation target.

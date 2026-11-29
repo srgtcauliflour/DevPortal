@@ -4,7 +4,7 @@ Open-source, local-first Apple Developer account and signing manager.
 
 DevPortal has three independent clients: a native iPhone/iPad app, a Linux desktop app and a Windows desktop app. Each communicates directly with Apple's supported services wherever technically possible. iPhone works independently for supported operations and can optionally hand off desktop-only work—especially P12 packaging—to a paired PC.
 
-**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop apps now include native App Store Connect account import, OS credential-vault storage, multiple labelled connections and a read-only inventory screen for devices, certificates, Bundle IDs and provisioning profiles. The desktop account flow is implemented in Rust/Tauri but still needs live Apple-account and interactive native-vault validation. Pairing and P12 return-to-iPhone remain unimplemented.
+**Current status:** iPhone has an implemented account/certificate/profile foundation and signing-package ZIP export. Linux and Windows desktop apps now include native App Store Connect account import, OS credential-vault storage, multiple labelled connections, read-only inventory and local P-256 key / PKCS#10 CSR generation. Signing keys are stored separately in the native OS vault. The desktop account and CSR flows are implemented in Rust/Tauri but still need live Apple-account and interactive native-vault validation. Apple certificate issuance, P12 creation and pairing / P12 return-to-iPhone remain unimplemented.
 
 ## Principles
 - Standalone clients; no mandatory PC server or vendor-hosted backend.

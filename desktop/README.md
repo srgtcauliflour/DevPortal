@@ -6,10 +6,13 @@ The desktop product uses Tauri 2 + Rust. The Rust domain core is in this directo
 - Rust domain core: P12 task lifecycle, direct read-only App Store Connect client and native credential vault adapter.
 - Apple API client: PKCS#8 P-256 credential validation, ES256 JWT, HTTPS-only requests, fixed Apple origin, bounded pagination and read-only devices/certificates/profiles/Bundle IDs.
 - Credential vault: binary .p8 storage through Windows Credential Manager or Linux Secret Service. No plaintext fallback. Loaded secrets use zeroizing buffers.
-- Desktop commands: native .p8 file picker, key validation, OS-vault storage, local metadata list, account removal and direct inventory refresh.
+- Desktop commands: native .p8 file picker, key validation, OS-vault storage, local metadata list, account removal, direct inventory refresh and P-256 CSR generation.
+- Signing keys use a separate OS-vault namespace from App Store Connect API credentials. The CSR is the only signing artifact returned to the UI; private key bytes never enter the webview.
+- Account metadata updates use same-directory atomic replacement to support repeated saves on Windows and Linux.
 - Desktop UI: multiple labelled Apple API connections and inventory counts/resource lists. The browser UI never receives the .p8 contents.
 - Unit tests cover JWT claims/signature, invalid credential metadata, pagination URL restrictions, Apple resource decoding, vault ID validation and fail-closed error mapping.
-- Not implemented: certificate issuance, key/CSR management, P12 import/export, provisioning writes, CMS parsing or iPhone pairing.
+- Implemented: local P-256 key generation and PKCS#10 CSR creation.
+- Not implemented: Apple certificate issuance/matching, P12 import/export, provisioning writes, CMS parsing or iPhone pairing.
 - Live Apple-account and interactive OS-vault session validation remain required. Installer packaging remains disabled.
 
 ## Requirements

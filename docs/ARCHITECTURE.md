@@ -17,12 +17,13 @@ Use CryptoKit, Security.framework, Keychain, Files and Share Sheet. Secure Encla
 ## Linux and Windows
 Desktop clients are complete management environments and do not depend on iPhone pairing. They connect directly to Apple's API, support multiple teams, generate exportable keys and CSRs, request certificates, verify key/certificate matching, create password-protected P12 files, inspect CMS profiles and build signing packages.
 
-The desktop shell is Tauri 2 with a Rust domain/service layer and local static frontend. Native account commands now:
+The desktop shell is Tauri 2 with a Rust domain/service layer and local static frontend. Native account and key-generation commands now:
 - Open the platform-native .p8 file picker inside a Rust blocking task.
 - Validate imported PKCS#8 P-256 material in Rust, then write it to the native OS credential vault.
 - Keep only label, Issuer ID, Key ID and opaque connection ID in a local app-data metadata file.
 - Expose account summaries and inventory through narrow Tauri commands. No API private key is passed to or returned from the webview.
 - Fetch devices, certificates, Bundle IDs and profiles through the fixed-origin, HTTPS-only, read-only Apple API client.
+- Generate exportable P-256 software keys and PKCS#10 CSRs in Rust. Private key PEM is written directly to a separate native credential-vault namespace; only CSR PEM and an opaque key ID are returned to the UI.
 
 The frontend has no filesystem or shell permissions. Tauri capabilities remain limited to core defaults; sensitive operations remain in Rust. See docs/decisions/0001-tauri-desktop-shell.md.
 
