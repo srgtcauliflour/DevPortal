@@ -1,6 +1,6 @@
 //! Local P-256 software-key and PKCS#10 CSR generation.
-use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
 use p256::{ecdsa::SigningKey, elliptic_curve::sec1::ToEncodedPoint, pkcs8::DecodePrivateKey};
+use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
 use x509_parser::prelude::{FromDer, PublicKey, X509Certificate};
 use zeroize::Zeroizing;
 
@@ -21,14 +21,13 @@ pub enum SigningError {
     CertificateKeyMismatch,
 }
 
-
 /// Verify that an X.509 certificate contains the P-256 public key for a local PKCS#8 key.
 pub fn verify_certificate_matches_key(
     certificate_der: &[u8],
     private_key_pem: &str,
 ) -> Result<(), SigningError> {
-    let (remaining, certificate) =
-        X509Certificate::from_der(certificate_der).map_err(|_| SigningError::CertificateKeyMismatch)?;
+    let (remaining, certificate) = X509Certificate::from_der(certificate_der)
+        .map_err(|_| SigningError::CertificateKeyMismatch)?;
     if !remaining.is_empty() {
         return Err(SigningError::CertificateKeyMismatch);
     }

@@ -62,7 +62,6 @@ impl CredentialVault {
             .map_err(map_keyring_error)
     }
 
-
     /// Save the exact CSR associated with a generated signing key.
     pub fn store_signing_csr(&self, key_id: &str, csr: &[u8]) -> Result<(), VaultError> {
         validate_connection_id(key_id)?;
@@ -84,7 +83,11 @@ impl CredentialVault {
     }
 
     /// Save Apple's verified public certificate for later identity packaging.
-    pub fn store_signing_certificate(&self, certificate_id: &str, der: &[u8]) -> Result<(), VaultError> {
+    pub fn store_signing_certificate(
+        &self,
+        certificate_id: &str,
+        der: &[u8],
+    ) -> Result<(), VaultError> {
         validate_connection_id(certificate_id)?;
         validate_secret(der)?;
         Entry::new(SIGNING_CERTIFICATE_SERVICE_NAME, certificate_id)
@@ -94,7 +97,10 @@ impl CredentialVault {
     }
 
     /// Load a previously verified Apple certificate.
-    pub fn load_signing_certificate(&self, certificate_id: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+    pub fn load_signing_certificate(
+        &self,
+        certificate_id: &str,
+    ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
         validate_connection_id(certificate_id)?;
         Entry::new(SIGNING_CERTIFICATE_SERVICE_NAME, certificate_id)
             .map_err(map_keyring_error)?
