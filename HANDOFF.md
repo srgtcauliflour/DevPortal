@@ -121,3 +121,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - CI correction: rustfmt caught formatting-only differences in the new P12 core; this commit aligns the shared Rust signing module with the CI formatter. The previous P12-core commit's formatting job was red; the latest run must be green before calling it validated.
 
 - Follow-up CI correction: rustfmt required import grouping and two additional line wraps in `desktop/src/signing.rs`; those formatting differences are corrected in this commit.
+
+- Follow-up CI correction: the formatter orders the `sha2` import after `rcgen`; corrected the final import-order difference in the P12 signing module.

@@ -6,8 +6,8 @@ use p256::{
     ecdsa::SigningKey,
     pkcs8::{DecodePrivateKey, EncodePrivateKey},
 };
-use sha2::{Digest, Sha256};
 use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
+use sha2::{Digest, Sha256};
 use x509_parser::{
     prelude::{FromDer, X509Certificate},
     public_key::PublicKey,
