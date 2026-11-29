@@ -119,3 +119,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Documentation follow-up: README, ROADMAP, ARCHITECTURE and desktop README now describe the new desktop P12 generation/export milestone and its pending CI/interoperability status.
 
 - CI correction: rustfmt caught formatting-only differences in the new P12 core; this commit aligns the shared Rust signing module with the CI formatter. The previous P12-core commit's formatting job was red; the latest run must be green before calling it validated.
+
+- Follow-up CI correction: rustfmt required import grouping and two additional line wraps in `desktop/src/signing.rs`; those formatting differences are corrected in this commit.

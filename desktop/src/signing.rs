@@ -1,6 +1,11 @@
 //! Local P-256 software-key and PKCS#10 CSR generation.
-use p256::{ecdsa::SigningKey, pkcs8::{DecodePrivateKey, EncodePrivateKey}};
-use p12_keystore::{Certificate, KeyStore, KeyStoreEntry, Pkcs12ImportPolicy, PrivateKey, PrivateKeyChain};
+use p12_keystore::{
+    Certificate, KeyStore, KeyStoreEntry, Pkcs12ImportPolicy, PrivateKey, PrivateKeyChain,
+};
+use p256::{
+    ecdsa::SigningKey,
+    pkcs8::{DecodePrivateKey, EncodePrivateKey},
+};
 use sha2::{Digest, Sha256};
 use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
 use x509_parser::{
@@ -68,7 +73,6 @@ pub fn verify_certificate_matches_key(
     Ok(())
 }
 
-
 /// Create a password-protected PKCS#12 identity and strictly re-import it before returning.
 /// Returned bytes are sensitive and must never be exposed to a webview or logged.
 pub fn create_pkcs12(
@@ -80,8 +84,8 @@ pub fn create_pkcs12(
         return Err(SigningError::InvalidP12Password);
     }
     verify_certificate_matches_key(certificate_der, private_key_pem)?;
-    let signing_key = SigningKey::from_pkcs8_pem(private_key_pem)
-        .map_err(|_| SigningError::P12Creation)?;
+    let signing_key =
+        SigningKey::from_pkcs8_pem(private_key_pem).map_err(|_| SigningError::P12Creation)?;
     let key_der = Zeroizing::new(
         signing_key
             .to_pkcs8_der()
