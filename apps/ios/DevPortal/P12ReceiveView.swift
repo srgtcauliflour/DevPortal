@@ -13,7 +13,8 @@ struct P12ReceiveView: View {
 
     var body: some View {
         Form {
-            Section("Desktop connection") {
+            Section {
+
                 TextField("Desktop LAN IP address", text: $host)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -25,17 +26,21 @@ struct P12ReceiveView: View {
                 TextField("TLS certificate SHA-256 fingerprint", text: $tlsFingerprint)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+            } header: {
+                Text("Desktop connection")
             } footer: {
                 Text("Copy these values from the desktop's one-time handoff panel. Verify the TLS fingerprint character-for-character before connecting.")
             }
 
-            Section("P12 identity password") {
+            Section {
                 SecureField("P12 password", text: $p12Password)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Text("This is the password you chose on the desktop. It is used only to validate the received P12 and is never saved.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            } header: {
+                Text("P12 identity password")
             }
 
             Section {
@@ -54,9 +59,11 @@ struct P12ReceiveView: View {
             }
 
             if let statusMessage {
-                Section("Transfer status") {
+                Section {
                     Label(statusMessage, systemImage: "checkmark.shield.fill")
                         .font(.footnote)
+                } header: {
+                    Text("Transfer status")
                 }
             }
             if let errorMessage {

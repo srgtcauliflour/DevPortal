@@ -49,7 +49,8 @@ enum P12HandoffClient {
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
         sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
             let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
-            guard let certificate = SecTrustGetCertificateAtIndex(secTrust, 0) else {
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate],
+                  let certificate = chain.first else {
                 complete(false)
                 return
             }
@@ -85,7 +86,7 @@ enum P12HandoffClient {
     }
 
     private static func waitUntilReady(_ connection: NWConnection, queue: DispatchQueue) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
@@ -106,7 +107,7 @@ enum P12HandoffClient {
     }
 
     private static func send(_ data: Data, over connection: NWConnection) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.send(content: data, completion: .contentProcessed { error in
                 if error != nil {
                     continuation.resume(throwing: HandoffError.transferFailed)
