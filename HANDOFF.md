@@ -159,3 +159,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Tauri command registration correction: explicitly registered both native P12 commands in the invoke handler. This ensures the desktop UI can invoke local P12 save and direct iPhone handoff; previously the functions existed but were not exposed through Tauri's command router.
 
 - README wording correction: the desktop P12 password is entered in the web UI and passed over Tauri IPC, so documentation now states accurately that only the P12 bytes are kept out of the webview.
+
+- Network exposure hardening: the one-shot handoff listener now binds to a selected RFC1918 private IPv4 interface only, rather than 0.0.0.0. It no longer listens on public or unrelated interfaces.

@@ -63,19 +63,17 @@ pub async fn start_p12_handoff(
     if p12.is_empty() || p12.len() > MAX_P12_BYTES || certificate_der.is_empty() {
         return Err(PairingError::InvalidP12);
     }
-    let hosts = get_if_addrs()
+    let host = get_if_addrs()
         .map_err(|_| PairingError::NoLocalAddress)?
         .into_iter()
-        .filter_map(|interface| match interface.addr {
-            IfAddr::V4(address) if !interface.is_loopback() => Some(address.ip.to_string()),
+        .find_map(|interface| match interface.addr {
+            IfAddr::V4(address) if address.ip.is_private() => Some(address.ip),
             _ => None,
         })
-        .collect::<Vec<_>>();
-    if hosts.is_empty() {
-        return Err(PairingError::NoLocalAddress);
-    }
+        .ok_or(PairingError::NoLocalAddress)?;
+    let hosts = vec![host.to_string()];
 
-    let listener = TcpListener::bind("0.0.0.0:0")
+    let listener = TcpListener::bind(SocketAddr::from((host, 0)))
         .await
         .map_err(|_| PairingError::Listener)?;
     let address: SocketAddr = listener.local_addr().map_err(|_| PairingError::Listener)?;
