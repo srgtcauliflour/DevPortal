@@ -3,7 +3,7 @@
 Canonical pickup document. Read before changing code. Maintained for any AI assistant or contributor continuing the project without chat history.
 
 Last updated: 2026-11-29
-Latest fully green commit: f29b59269f21fc3294b7660d123eca37416cbfae. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Current main adds Apple certificate issuance and X.509 P-256 key matching; its CI is being rerun after formatting, import and handoff-guard corrections.
+Latest fully green commit: f29b59269f21fc3294b7660d123eca37416cbfae. It passed iOS Simulator, Linux/Windows Rust formatting, Clippy, tests and release builds, Linux/Windows Tauri executable builds, and handoff enforcement. Main has since added certificate issuance/key matching, desktop P12 export, direct TLS 1.3 iPhone handoff and a BoringTun protocol-engine spike. Those later changes must not be called green until fresh CI passes; the LAN handoff also requires physical-iPhone validation.
 Repository: https://github.com/srgtcauliflour/DevPortal
 License: Apache-2.0
 
@@ -19,7 +19,7 @@ User authorises direct commits, PRs, merges and workflow management. Prefer majo
 ## iPhone status
 Implemented in apps/ios/DevPortal: SwiftUI navigation; multiple App Store Connect connections; p8 import and device-only Keychain; on-device ES256 JWT and direct API requests; read-only devices/certificates/profiles/Bundle IDs; P-256 software keys and PKCS#10 CSR; Apple certificate requests and key matching; password-protected P12 import and validation; Development/Ad Hoc profile creation and secure persistence; ZIP signing package builder with expiry/device/fingerprint checks.
 
-Not yet verified or implemented: real Apple-account validation; CMS profile parsing and complete installability validation; returned PC P12 handoff; native P12 export from Security.framework identity; signed installable IPA. iOS CI is Simulator only.
+Not yet verified or implemented: real Apple-account validation; CMS profile parsing and complete installability validation; physical-device validation of the implemented desktop-created P12 receiver and Keychain persistence; native P12 export from an iPhone Security.framework identity; signed installable IPA. iOS CI is Simulator-only unless the manual Ad Hoc workflow is run with signing secrets.
 
 ## Desktop status
 Implemented:
@@ -52,7 +52,7 @@ Not yet verified:
 - API keys are scoped to the account/team context selected by the user. The label is user-defined; Apple API key permissions govern access.
 
 ## Pairing specification
-docs/PAIRING-PROTOCOL.md is design only: user-started listener, short-lived QR pairing, TLS 1.3, pinned peer identity, per-task approval, bounded chunk transfer, digest checks, cancellation, P12 return and iPhone-side validation. No transport is implemented.
+docs/PAIRING-PROTOCOL.md specifies the direct handoff. Desktop-created P12 transfer is implemented in code: a user-started, one-shot TLS 1.3 listener bound to a private IPv4 interface, manual peer details, pinned ephemeral certificate, one-time token and bounded payload. The iPhone receiver validates digest, certificate fingerprint and key/certificate match before device-only Keychain persistence. CI and physical-device validation remain pending; QR pairing and iPhone-originated key export are not implemented.
 
 ## Architecture decision
 Tauri 2 selected for the desktop shell. Rust remains the domain/service layer. Frontend assets are local. Sensitive operations belong in Rust/native services, never browser storage. See docs/decisions/0001-tauri-desktop-shell.md.
@@ -87,8 +87,7 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 ## Latest continuation update — 2026-11-29
 - Commit `701d3598` corrected the CSR PEM test fixture. Its iOS build and handoff guard passed. Desktop Core formatting, Clippy, tests and release builds passed on Linux and Windows; Linux Tauri build passed; Windows Tauri build was still running at the last poll.
 - Commit `b55d9eb0` changed certificate retrieval to explicitly GET `/v1/certificates/{id}` with the documented `fields[certificates]` selector for `certificateContent`, instead of assuming the POST response includes certificate DER. Its handoff guard failed because the prior scripted edit did not actually change this file; this update fixes that omission. The new certificate readback change still requires fresh CI.
-- Apple’s current App Store Connect API documentation lists `certificateContent` as a selectable certificate field on the GET collection and individual-resource endpoints. Do not claim live-account validation yet.
-- Next: pass all CI for the explicit certificate readback change, validate against a real Apple account, then implement password-protected P12 creation with a pure-Rust PKCS#12 writer and round-trip validation before adding the native save and iPhone pairing transfer paths.
+- Apple’s current App Store Connect API documentation lists `certificateContent` as a selectable certificate field on the GET collection and individual-resource endpoints. Do not claim live-account validation yet.- Next: pass all CI for the explicit certificate readback change, validate against a real Apple account, then implement password-protected P12 creation with a pure-Rust PKCS#12 writer and round-trip validation before adding the native save and iPhone pairing transfer paths.
 
 ## CI correction — 2026-11-29
 - Commit `b55d9eb0` changed the Apple certificate flow to POST for certificate creation, then GET the created resource with the documented certificateContent field selector. Its Linux Desktop Core Clippy run exposed that the helper function was not included in the committed source blob, although its test and call site were present.
@@ -177,8 +176,7 @@ User requirement: add remote P12 retrieval while the iPhone is away from the loc
 
 Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Preferred protocol is established WireGuard, with Cloudflare BoringTun (BSD-3-Clause) as a candidate shared Rust protocol engine. Pin a released crate, not upstream master. Do not adopt until peer/server-role support and all target integrations are proven.
-- iPhone uses an embedded Network Extension Packet Tunnel Provider and requires Apple's `packet-tunnel-provider` entitlement in App ID/provisioning. This is bundled in the DevPortal app but remains subject to Apple's entitlement and system VPN approval.
-- Linux requires a TUN interface and narrowly scoped network-admin privilege; Windows requires a bundled signed virtual adapter/driver and explicit elevated installation. Never run the normal Tauri UI as root/Administrator.
+- iPhone uses an embedded Network Extension Packet Tunnel Provider and requires Apple's `packet-tunnel-provider` entitlement in App ID/provisioning. This is bundled in the DevPortal app but remains subject to Apple's entitlement and system VPN approval.- Linux requires a TUN interface and narrowly scoped network-admin privilege; Windows requires a bundled signed virtual adapter/driver and explicit elevated installation. Never run the normal Tauri UI as root/Administrator.
 - Overlay uses a dedicated private subnet, routes only the DevPortal service address, does not install a default route, and does not forward traffic to the host LAN/WAN. Bind remote P12 service only to overlay IP.
 - VPN peer authentication is additional to, not a replacement for, existing app-level task authorization, one-time approval, digest/fingerprint verification and iPhone P12 validation. Each iPhone gets a separate revocable VPN peer key.
 - No hosted relay, STUN, rendezvous or mandatory third-party discovery. Direct remote connectivity requires public IPv4, global IPv6 or explicit router port mapping. CGNAT, double NAT or blocked inbound UDP can make relay-free remote access impossible; report this honestly.
@@ -194,3 +192,11 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Fresh Desktop Core Linux/Windows CI is required. The remote Private Network design and platform constraints are in `docs/PRIVATE-NETWORK.md`.
 
 - BoringTun smoke-test CI correction: Linux rustfmt required the two peer-constructor assignments on single lines. Corrected the formatting; rerun the Desktop Core workflow and inspect whether the handshake test itself passes on both Linux and Windows.
+
+## Latest continuation update — 2026-11-29 (WireGuard data-plane test)
+- Read the canonical handoff plus the roadmap, architecture, pairing protocol, private-network design, desktop README and Tauri desktop-shell ADR before continuing.
+- Confirmed that the latest fully green commit is still `f29b59269f21fc3294b7660d123eca37416cbfae`. The latest prior main commit `fae57fb557238e4bfc1f62421e3e0a33f48887a3` contains the BoringTun 0.7.1 development-only handshake compatibility test; its current CI status was not available from the repository status endpoint at review time.
+- Expanded `desktop/src/private_network.rs` from handshake-only coverage to an in-memory two-peer test that also sends encrypted IPv4/UDP packets in both directions and checks the decrypted packet bytes. This remains a protocol-engine test only; it does not add UDP sockets, timers, a TUN interface, routes, a desktop endpoint service or an iOS Network Extension.
+- Corrected `desktop/README.md` to reflect the actual code: desktop P12 creation/export and the local TLS 1.3 iPhone handoff are implemented in code but await CI and physical-device validation; desktop P12 import, CMS parsing, QR pairing and packaged VPN remain unimplemented.
+- Fresh CI for this update is pending. Do not mark the data-plane test or the broader private network milestone complete until Linux and Windows tests pass and the platform-specific integration is separately validated.
+- Next stride: use CI feedback to correct the packet-exchange harness, then build a narrowly scoped UDP/timer orchestration layer around the per-peer BoringTun API. Do not add privileged TUN setup or platform adapters until the packet loop, timer handling, peer lifecycle, allowed-IP enforcement and bounded error behavior are designed and tested.
