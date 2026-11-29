@@ -22,16 +22,19 @@ pub fn generate_p256_csr(label: &str) -> Result<GeneratedSigningRequest, Signing
     if label.is_empty() || label.len() > 80 || label.chars().any(char::is_control) {
         return Err(SigningError::InvalidLabel);
     }
+
     let key_pair =
         KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|_| SigningError::KeyGeneration)?;
     let mut params = CertificateParams::new(Vec::<String>::new());
     let mut subject = DistinguishedName::new();
     subject.push(DnType::CommonName, label);
     params.distinguished_name = subject;
+
     let csr = params
         .serialize_request(&key_pair)
         .map_err(|_| SigningError::CsrGeneration)?;
     let csr_pem = csr.pem().map_err(|_| SigningError::CsrGeneration)?;
+
     Ok(GeneratedSigningRequest {
         private_key_pem: Zeroizing::new(key_pair.serialize_pem()),
         csr_pem,
@@ -52,7 +55,9 @@ mod tests {
         assert!(generated
             .csr_pem
             .starts_with("-----BEGIN CERTIFICATE REQUEST-----"));
-        assert!(p256::ecdsa::SigningKey::from_pkcs8_pem(generated.private_key_pem.as_str()).is_ok());
+        assert!(
+            p256::ecdsa::SigningKey::from_pkcs8_pem(generated.private_key_pem.as_str()).is_ok()
+        );
     }
 
     #[test]
