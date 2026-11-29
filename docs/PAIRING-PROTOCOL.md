@@ -1,7 +1,7 @@
 # iPhone ↔ Desktop Pairing and P12 Handoff
 
 ## Status
-Status: first desktop-created P12 return path is implemented in code. It uses manual peer-detail entry rather than QR and is awaiting CI and physical iPhone validation. iPhone-originated key export and remote/VPN pairing remain future work.
+Status: the first desktop-created P12 return path is implemented in code. It uses manual peer-detail entry rather than QR and is awaiting CI and physical iPhone validation. iPhone-originated key export and remote/VPN pairing remain future work.
 
 ## Goals
 - Let the iPhone initiate desktop-only P12 operations and receive the completed P12 bytes.
@@ -22,23 +22,23 @@ Status: first desktop-created P12 return path is implemented in code. It uses ma
 8. iPhone reports success only after validation and secure persistence complete.
 
 ### B. Desktop-created key and certificate
-1. iPhone initiates a P12 task and selects the Apple account/team context and certificate type.
-2. Desktop generates an exportable software key and CSR locally.
-3. The CSR is submitted to Apple using the desktop's explicitly selected Apple API connection, or returned to iPhone for direct submission.
-4. Desktop verifies the issued certificate matches its private key and creates the password-protected P12.
-5. Desktop returns the P12 bytes to iPhone.
-6. iPhone validates, stores and associates the identity with the relevant account and certificate record.
+1. User creates a P-256 key and CSR in the desktop app and explicitly requests a supported Apple certificate.
+2. Desktop submits the CSR using its selected Apple API connection, then verifies the issued certificate matches the saved private key.
+3. Desktop creates a password-protected P12 and strictly re-imports it to verify the key and leaf certificate DER.
+4. User explicitly starts the one-shot local TLS 1.3 handoff listener.
+5. iPhone manually enters the desktop address, ephemeral port, one-time token and TLS certificate fingerprint, then connects directly.
+6. Desktop sends the P12 only after token authentication. iPhone verifies the transfer digest, expected Apple certificate fingerprint and P-256 key/certificate match, then saves the original P12 in device-only Keychain.
 
 Desktop retains its key copy only if the user explicitly chooses to keep it. Temporary task material is deleted after successful return by default.
 
 ## Pairing and transport
 ### Local network
-- Desktop listener is off by default and started only by user action.
-- Desktop displays a short-lived QR code containing protocol version, desktop public-key fingerprint, one-time pairing nonce, local endpoint candidates and expiry. No credentials or signing material appear in the QR code.
-- iPhone connects directly to desktop using TLS 1.3 and pins the identity fingerprint from the QR payload.
-- Both devices display a short authentication string derived from the authenticated session transcript; the user confirms the strings match.
-- Desktop explicitly approves each new pairing. Pairing does not grant blanket permission to export keys or credentials.
-- Listener closes after pairing unless user enables a temporary session.
+- Desktop listener is off by default and started only by explicit user action.
+- Desktop creates an ephemeral self-signed TLS identity and displays its SHA-256 fingerprint, local IPv4 candidates, ephemeral port, 32-character random one-time token and expiry. No credentials or signing material appear in these details.
+- iPhone connects directly using TLS 1.3 and pins the exact certificate fingerprint entered by the user.
+- iPhone presents the one-time token inside the encrypted session. Desktop accepts one connection and sends the P12 only after token validation.
+- Listener expires after three minutes or one transfer.
+- This first version requires manual entry of the connection details. QR code and short authentication string are future UX improvements.
 
 ### Remote/VPN
 Remote pairing is optional and later-stage. It uses the same authenticated protocol over a user-controlled VPN or directly reachable network. No DevPortal relay is permitted; never expose an unauthenticated listener to the public internet.
@@ -47,15 +47,15 @@ Remote pairing is optional and later-stage. It uses the same authenticated proto
 Every task has a random task ID, protocol version, expiry, expected input/output types and human-readable summary. Require separate approval to send a private key, submit a CSR to Apple, create/overwrite a P12, return a P12, or retain/delete desktop key material. Never transfer Apple API private keys by default.
 
 ## P12 return validation
-Desktop returns a 72-byte header containing P12 byte length, P12 SHA-256 digest and expected Apple certificate SHA-256 fingerprint, followed by the P12 bytes. The header and bytes are protected by the pinned TLS 1.3 session.
+Desktop returns a 72-byte header containing P12 byte length, P12 SHA-256 digest and expected Apple certificate SHA-256 fingerprint, followed by the P12 bytes. The header and bytes are protected by the pinned TLS 1.3 session. The current transfer is limited to 1 MiB and one connection.
 
-iPhone independently parses the P12 with the user-entered password and verifies the expected identity count, private-key/certificate match, certificate fingerprint, validity period and successful re-open after saving. Only then may it persist the P12 and show success.
+iPhone independently parses the P12 with the user-entered password and verifies a P-256 private-key/certificate match and the expected certificate fingerprint. It saves the original P12 to device-only Keychain only after all checks pass. The P12 password is never sent to the desktop.
 
 ## Data transfer
 - Use length-delimited, bounded messages with explicit content types and maximum sizes.
-- Support chunked transfer with ordering and whole-file SHA-256 verification.
-- Bind every message to the authenticated session and task ID; reject expired tasks, replay, duplicate completion, unexpected types and size mismatches.
-- Write incoming artifacts to protected temporary storage; commit to Keychain-backed storage only after validation.
+- Current v1 sends a bounded 72-byte header and a single P12 payload over the authenticated TLS stream; chunk-resume and multi-message task framing are future work.
+- The one-time token is accepted once; reject mismatched tokens and payloads over the maximum size.
+- Keep incoming P12 in memory until validation; commit to Keychain-backed storage only after validation.
 - Never log payloads, passwords, private keys, API keys or transfer tokens.
 
 ## Key handling
@@ -64,7 +64,7 @@ iPhone independently parses the P12 with the user-entered password and verifies 
 - Prefer workflow B when the user wants the private key to remain on desktop.
 - Do not transfer App Store Connect .p8 API private keys by default.
 - Erase temporary buffers/files on completion, cancellation, timeout and error to the extent supported by each platform.
-- P12 passwords are never persisted in metadata, manifests, logs or QR codes.
+- P12 passwords are never transferred, persisted in metadata, manifests or logs.
 
 ## Failure and recovery
 - Dropped connections must not create partially trusted identities.

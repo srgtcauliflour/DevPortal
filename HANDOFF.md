@@ -153,3 +153,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 
 - Documentation follow-up: README, ROADMAP, ARCHITECTURE and PAIRING-PROTOCOL now describe the direct TLS 1.3 desktop-to-iPhone P12 transfer and its manual pinning UX; QR and iPhone-originated key export remain future work.
 - Password handling clarification: the desktop P12 password is typed into the desktop UI and crosses Tauri IPC to the native Rust command. It is not persisted or logged and is held in a zeroizing Rust buffer. P12 bytes never enter the webview.
+
+- Documentation accuracy pass: corrected the README, roadmap, architecture and pairing protocol to distinguish the implemented desktop-created P12 transfer from future QR pairing and iPhone-originated key export. Updated security wording to clarify the desktop password crosses Tauri IPC but is not stored/logged, while P12 bytes remain native Rust and transfer directly to the phone.

@@ -14,7 +14,7 @@
 - [x] P-256 software keys, PKCS#10 CSR and device-only Keychain.
 - [x] Apple Development/Distribution certificate requests and key matching.
 - [x] Password-protected P12 import and validation.
-- [ ] Desktop P12 export with interoperability tests.
+- [x] Desktop P12 export with strict round-trip key/certificate validation (Apple-platform interoperability test pending).
 - [x] Document Secure Enclave non-exportability.
 
 ## M3 — Provisioning and signing packages
@@ -38,17 +38,18 @@
 - [ ] Multi-account editing/connection health, account permission diagnostics.
 - [x] Generate exportable P-256 software keys and PKCS#10 CSRs; keep private keys in a separate native OS-vault namespace.
 - [x] Apple iOS Development/Distribution certificate issuance request and returned certificate-to-key matching (CI/live-account validation pending).
-- [x] Password-protected desktop P12 creation with strict round-trip key/certificate verification and native save dialog (CI/interoperability validation pending).\n- [ ] Desktop P12 import and iPhone ↔ desktop direct transfer.
+- [x] Password-protected desktop P12 creation with strict round-trip key/certificate verification and native save dialog (CI/interoperability validation pending).
+- [x] Direct desktop P12 handoff server with TLS 1.3, ephemeral certificate pin, one-time token and bounded payload.
 - [ ] CMS profile parsing and complete signing packages.
 - [ ] Feature parity with iPhone for supported Apple operations.
 - [ ] No mandatory backend, daemon or third-party service.
 
 ## M6 — Secure iPhone ↔ desktop handoff
 - [x] Pairing protocol and P12 return requirements specified.
-- [ ] Direct QR pairing, authenticated session and bounded transfer.
-- [ ] Per-task consent for iPhone software-key export.
-- [ ] Desktop P12 creation and return to iPhone.
-- [ ] Independent iPhone validation and device-only Keychain persistence.
+- [x] Direct TLS 1.3 one-shot pairing with manual host/port/token/fingerprint entry (QR UX pending).
+- [x] Desktop-created P12 transfer to iPhone without transferring Apple API credentials.
+- [x] iPhone validates P12 digest, certificate fingerprint and P-256 key/certificate match before device-only Keychain storage (physical-device validation pending).
+- [ ] iPhone-originated software-key export with explicit per-task consent.
 
 ## M7 — Release quality
 - [ ] Shared API models, security review, interoperability tests, signed releases, SBOM and accessibility.
