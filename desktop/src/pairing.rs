@@ -99,6 +99,7 @@ pub async fn start_p12_handoff(
         .map_err(|_| PairingError::TlsIdentity)?;
     let acceptor = TlsAcceptor::from(Arc::new(config));
 
+    let certificate_fingerprint_bytes: [u8; 32] = Sha256::digest(certificate_der).into();
     let info = P12HandoffInfo {
         hosts,
         port: address.port(),
@@ -128,8 +129,7 @@ pub async fn start_p12_handoff(
         let mut header = [0u8; 72];
         header[..8].copy_from_slice(&(p12.len() as u64).to_be_bytes());
         header[8..40].copy_from_slice(&Sha256::digest(p12.as_slice()));
-        let cert_fingerprint = Sha256::digest(certificate_der);
-        header[40..72].copy_from_slice(&cert_fingerprint);
+        header[40..72].copy_from_slice(&certificate_fingerprint_bytes);
         timeout(Duration::from_secs(20), stream.write_all(&header))
             .await
             .map_err(|_| PairingError::Timeout)?

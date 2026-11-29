@@ -130,3 +130,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - The receiver accepts one TLS 1.3 connection for at most three minutes, requires a random 32-character one-time token, then sends a bounded P12 with a 72-byte header containing byte length, P12 SHA-256 and expected Apple certificate SHA-256. P12 bytes remain in memory; no relay or disk inbox is used.
 - Added constant-time token comparison and fingerprint tests. The receiver is not yet wired to the desktop UI or iPhone Network.framework client; this is the transport core only and requires Linux/Windows CI plus end-to-end device testing.
 - Pairing v1 uses manual entry of host, port, one-time token and TLS fingerprint rather than QR scanning. QR provisioning can be added after the authenticated transport is validated.
+
+- Transport lifetime correction: the expected Apple certificate fingerprint is copied into a fixed-size digest before the asynchronous one-shot server task is spawned, so the task owns all data and does not retain a borrowed certificate slice.
