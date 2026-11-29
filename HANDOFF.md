@@ -267,3 +267,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## Namespace key setup correction — 2026-11-29
 - Commit `c920683d8c6b0cf1c1e7e3777c30797579dd1ef7` also failed at kernel setup: the `wg` binary could not open `/dev/stdin` after `ip netns exec` (`fopen: Permission denied`). No handshake or traffic was tested.
 - The harness now pipes the fixed test key into a root shell running inside the namespace; that shell creates a mode-0600 transient file in its own mount namespace and immediately invokes `wg set`. The key is never included in a command argument, output or committed file. Fresh CI is required to see whether this setup works.
+
+
+## Linux key-file visibility adjustment — 2026-11-29
+- Commit `bcd2b20ad9d8c14bdd1717cc88934c15202efa25` still failed before handshake: `wg setconf` reported `fopen: Permission denied` for `/dev/stdin`, even though the root shell received the pipe. No independent packet traffic was exercised.
+- Moved the generated deterministic key file into Cargo's ignored `target` directory and set mode 0644 so the isolated namespace can read it despite runner UID/mount mappings; the file is removed on test cleanup and never printed or committed. Fresh CI will decide whether this environment issue is resolved.

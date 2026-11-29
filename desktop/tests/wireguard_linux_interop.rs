@@ -6,8 +6,10 @@ use boringtun::{
     x25519::{PublicKey, StaticSecret},
 };
 use std::{
-    io::{self, Write},
+    fs::OpenOptions,
+    io,
     net::{SocketAddr, UdpSocket},
+    os::unix::fs::OpenOptionsExt,
     process::{Child, Command, ExitStatus, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -22,6 +24,7 @@ const PACKET_INTERVAL: Duration = Duration::from_millis(250);
 struct TestNetwork {
     namespace: String,
     host_veth: String,
+    key_file: String,
 }
 
 impl Drop for TestNetwork {
@@ -36,6 +39,7 @@ impl Drop for TestNetwork {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+        let _ = std::fs::remove_file(&self.key_file);
     }
 }
 
@@ -81,29 +85,6 @@ fn sudo(args: &[String]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-fn sudo_with_input(args: &[String], input: &[u8]) {
-    let mut child = Command::new("sudo")
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|error| panic!("failed to start sudo: {error}"));
-    child
-        .stdin
-        .take()
-        .expect("sudo stdin")
-        .write_all(input)
-        .expect("write root-owned test key");
-    let output = child.wait_with_output().expect("wait for sudo");
-    assert!(
-        output.status.success(),
-        "sudo {} failed: {}",
-        args.join(" "),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
 fn ip(args: &[&str]) -> Vec<String> {
     args.iter().map(|value| (*value).to_owned()).collect()
 }
@@ -128,16 +109,29 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     let id = Uuid::new_v4().simple().to_string();
     let namespace = format!("devportal-{}", &id[..8]);
     let host_veth = format!("dph{}", &id[..8]);
+    let key_file = std::env::var("CARGO_MANIFEST_DIR")
+        .expect("Cargo manifest directory")
+        + &format!("/target/devportal-wg-test-key-{}", &id[..8]);
     let peer_veth = format!("dpp{}", &id[..8]);
     let network = TestNetwork {
         namespace,
         host_veth,
+        key_file,
     };
 
     // Deterministic keys are confined to this disposable integration test.
     let desktop_secret = StaticSecret::from([0x44; 32]);
     let iphone_secret = StaticSecret::from([0x22; 32]);
     let iphone_public = PublicKey::from(&iphone_secret);
+
+    let key_contents = format!("{}\n", STANDARD.encode(desktop_secret.to_bytes()));
+    let mut key_options = OpenOptions::new();
+    key_options.write(true).create_new(true).mode(0o644);
+    std::io::Write::write_all(
+        &mut key_options.open(&network.key_file).expect("create test key"),
+        key_contents.as_bytes(),
+    )
+    .expect("write test key");
 
     sudo(&ip(&["modprobe", "wireguard"]));
     sudo(&ip(&["ip", "netns", "add", &network.namespace]));
@@ -187,14 +181,24 @@ fn create_test_network() -> (TestNetwork, StaticSecret, StaticSecret) {
     ));
 
     let peer_key = STANDARD.encode(iphone_public.as_bytes());
-    let private_key = STANDARD.encode(desktop_secret.to_bytes());
-    let set_command = format!(
-        "umask 077; cat > /tmp/devportal-wg-test-key; wg set wg0 private-key /tmp/devportal-wg-test-key listen-port {WG_PORT} peer {peer_key} allowed-ips 10.77.0.2/32 persistent-keepalive 25"
-    );
-    sudo_with_input(
-        &in_namespace(&network.namespace, &["sh", "-c", &set_command]),
-        private_key.as_bytes(),
-    );
+    sudo(&in_namespace(
+        &network.namespace,
+        &[
+            "wg",
+            "set",
+            "wg0",
+            "private-key",
+            &network.key_file,
+            "listen-port",
+            WG_PORT,
+            "peer",
+            &peer_key,
+            "allowed-ips",
+            "10.77.0.2/32",
+            "persistent-keepalive",
+            "25",
+        ],
+    ));
     sudo(&in_namespace(
         &network.namespace,
         &["ip", "address", "add", "10.77.0.1/24", "dev", "wg0"],
