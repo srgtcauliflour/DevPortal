@@ -327,3 +327,6 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 
 - Static review removed the now-unused Base64 test import and fixed the family-name attribute to terminate with a NUL byte as required by generic netlink. CI is the next verification point.
+
+
+- Corrected the family name terminator to an actual Rust NUL escape after reviewing the committed source representation. Awaiting CI.

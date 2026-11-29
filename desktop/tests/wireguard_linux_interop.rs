@@ -204,7 +204,7 @@ fn configure_kernel_wireguard(
     bind(fd.as_raw_fd(), &NetlinkAddr::new(0, 0)).map_err(|error| error.to_string())?;
 
     let mut family_attrs = Vec::new();
-    append_attr(&mut family_attrs, CTRL_ATTR_FAMILY_NAME, b"wireguard\\0");
+    append_attr(&mut family_attrs, CTRL_ATTR_FAMILY_NAME, b"wireguard\0");
     let family_request = netlink_message(GENL_ID_CTRL, CTRL_CMD_GETFAMILY, 2, 1, &family_attrs);
     let family_replies = exchange_netlink(fd.as_raw_fd(), &family_request, 1)?;
     let family_id = family_replies
