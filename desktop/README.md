@@ -12,7 +12,7 @@ Implemented in code:
 - Read-only desktop inventory UI.
 - P-256 software key generation, PKCS#10 CSR creation, explicit iOS Development/Distribution certificate requests and returned X.509 certificate-to-key matching. CI and live Apple-account validation are still required.
 - Password-protected desktop P12 creation from the stored key and verified certificate, strict round-trip key/certificate validation and native save dialog. Apple-platform interoperability testing is pending.
-- Direct desktop-created P12 transfer to the iPhone over a one-shot TLS 1.3 connection, with private-LAN-only binding, ephemeral certificate pin, one-time token, bounded payload and iPhone-side digest/fingerprint/key-match validation before device-only Keychain persistence. CI and physical-device end-to-end validation are pending.
+- Direct desktop-created P12 transfer to the iPhone over a one-shot TLS 1.3 connection, with private-LAN-only binding, ephemeral certificate pin, one-time token, bounded payload and iPhone-side digest/fingerprint/key-match validation before device-only Keychain persistence. Linux/Windows, iOS Simulator and handoff-enforcement CI pass. Physical-device end-to-end validation is pending.
 - A pinned BoringTun 0.7.1 development-only compatibility test. It exercises a two-peer handshake and bidirectional encrypted IPv4 packet exchange in memory. It does not add a production VPN dependency or a working tunnel.
 
 Not yet validated or implemented:
@@ -49,7 +49,7 @@ After generating a P-256 key/CSR and issuing a matching Apple certificate, use t
 
 ## Direct iPhone handoff
 
-The desktop starts the one-shot receiver only after explicit user action. The receiver binds to a selected private IPv4 interface, accepts one TLS 1.3 connection, pins the ephemeral certificate on the phone, requires a one-time token and expires after three minutes. The iPhone validates the bounded P12 payload and saves it only after its own key/certificate checks. This is implemented in code, but still needs fresh CI and physical-device testing. See `../docs/PAIRING-PROTOCOL.md`.
+The desktop starts the one-shot receiver only after explicit user action. The receiver binds to a selected private IPv4 interface, accepts one TLS 1.3 connection, pins the ephemeral certificate on the phone, requires a one-time token and expires after three minutes. The iPhone validates the bounded P12 payload and saves it only after its own key/certificate checks. Linux/Windows desktop builds and iOS Simulator compilation pass in CI. Physical-device validation still needs an Ad Hoc install on a registered iPhone; see `../docs/PAIRING-PROTOCOL.md` for the test checklist. The iOS Ad Hoc workflow requires its existing signing secrets and a profile containing the device UDID.
 
 ## Private Network research spike
 

@@ -1,7 +1,7 @@
 # iPhone ↔ Desktop Pairing and P12 Handoff
 
 ## Status
-Status: the first desktop-created P12 return path is implemented in code. It uses manual peer-detail entry rather than QR and is awaiting CI and physical iPhone validation. iPhone-originated key export and remote/VPN pairing remain future work.
+Status: the first desktop-created P12 return path is implemented in code and its Linux/Windows, iOS Simulator and handoff-enforcement CI passed on 2026-11-29. It uses manual peer-detail entry rather than QR. Physical iPhone validation remains pending. iPhone-originated key export and remote/VPN pairing remain future work.
 
 ## Goals
 - Let the iPhone initiate desktop-only P12 operations and receive the completed P12 bytes.
@@ -30,6 +30,30 @@ Status: the first desktop-created P12 return path is implemented in code. It use
 6. Desktop sends the P12 only after token authentication. iPhone verifies the transfer digest, expected Apple certificate fingerprint and P-256 key/certificate match, then saves the original P12 in device-only Keychain.
 
 Desktop retains its key copy only if the user explicitly chooses to keep it. Temporary task material is deleted after successful return by default.
+
+## Physical-device validation checklist
+Prerequisites:
+- A registered iPhone UDID included in the Ad Hoc provisioning profile used by the repository's manual `iOS Ad Hoc IPA` workflow.
+- The workflow's existing signing secrets configured in GitHub, and access to download its short-lived IPA artifact.
+- A Linux or Windows desktop running the current DevPortal build, plus an App Store Connect API key with permissions to issue the selected development certificate. Do not send API keys, P12 passwords, one-time tokens or signing material in chat.
+
+Positive-path run:
+1. Dispatch `.github/workflows/ios-adhoc-ipa.yml` from GitHub Actions. Install the resulting `DevPortal-AdHoc-IPA` artifact on the registered iPhone.
+2. Connect the iPhone and desktop to the same private Wi-Fi/LAN. Launch both apps and allow DevPortal's Local Network permission on iPhone.
+3. In desktop DevPortal, import the Apple API key, generate a P-256 key/CSR, request an iOS Development certificate, and wait for the app to confirm the certificate matches the saved key.
+4. Enter and confirm a P12 password (at least 12 characters). Choose **Send P12 directly to iPhone** and confirm starting the one-shot listener.
+5. On iPhone, open **Receive P12 from Desktop**. Copy the host, port, token and TLS SHA-256 fingerprint from desktop. Compare the TLS fingerprint character-for-character before connecting. Enter the P12 password on the phone.
+6. Record whether transfer succeeds, whether iPhone displays the saved identity and matching certificate fingerprint, and whether the desktop listener expires after the one connection. Do not capture screenshots that expose the one-time token or P12 password.
+
+Pass criteria: TLS fingerprint pinning succeeds; the one-time token authorizes the connection; payload digest, expected Apple certificate fingerprint and P-256 key/certificate match pass; iPhone reports the identity saved to device-only Keychain; and the desktop listener cannot accept a second transfer.
+
+Failure-path checks (start a fresh desktop listener for each):
+- Enter a wrong TLS fingerprint: connection must fail and no identity may be saved.
+- Enter a wrong one-time token: desktop must reject the transfer and no identity may be saved.
+- Enter a wrong P12 password: iPhone must reject the identity and no identity may be saved.
+- Let the listener expire without connecting: the listener must close and no identity may be saved.
+
+Report only pass/fail, iPhone model/iOS version, desktop OS, and sanitized error text. Redact host details, tokens, fingerprints and credentials.
 
 ## Pairing and transport
 ### Local network
