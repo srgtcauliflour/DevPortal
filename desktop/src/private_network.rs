@@ -12,8 +12,8 @@ mod tests {
     use std::net::Ipv4Addr;
 
     fn ipv4_header_checksum(header: &[u8]) -> u16 {
-        let sum = header.chunks_exact(2).fold(0u32, |sum, word| {
-            sum + u16::from_be_bytes([word[0], word[1]]) as u32
+        let sum = header.as_chunks::<2>().0.iter().fold(0u32, |sum, word| {
+            sum + u16::from_be_bytes(*word) as u32
         });
         let folded = (sum & 0xffff) + (sum >> 16);
         !((folded & 0xffff) as u16)

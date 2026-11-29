@@ -217,3 +217,10 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - This is an upstream report, not independently reproduced in DevPortal. The current in-memory handshake/packet test is too short and uses two BoringTun peers, so it does not rule out interoperability or sustained-session regressions against another WireGuard implementation.
 - Do not build production transport around 0.7.1 or silently downgrade to 0.6.0. First add a sustained-session interoperability test against an independent WireGuard peer, exercise timer updates and keepalive/rekey windows, and review upstream fixes/releases. Keep the crate pinned until a version decision is evidence-based.
 - Source: https://github.com/cloudflare/boringtun/issues/495 ; version API docs: https://docs.rs/boringtun/0.7.1/boringtun/noise/struct.Tunn.html
+
+
+## Latest continuation update — 2026-11-29 (Clippy correction)
+- Inspected Desktop Core CI for commit `54198ff27527e28fdfa9d13bdc96e7008bd05bbe`: both Ubuntu and Windows passed rustfmt but failed Clippy on `chunks_exact(2)` in the IPv4 checksum fixture (`clippy::chunks_exact_to_as_chunks`, Rust 1.100). Tests and release builds were skipped in both jobs because Clippy failed.
+- Updated the checksum fold to use `as_chunks::<2>().0.iter()`, preserving the existing behavior of summing complete 16-bit words and ignoring any trailing byte. This is a lint correction; it does not address the sustained-session interoperability risk described above.
+- The current code has not yet been validated by a fresh Desktop Core run. Review the new Linux and Windows CI results before proceeding.
+- Next stride remains an independent WireGuard peer sustained-session interoperability test covering timer updates and keepalive/rekey windows. Do not build production transport around BoringTun 0.7.1 until the reported regression is ruled out or resolved.
