@@ -41,5 +41,8 @@ jobs:
         working-directory: desktop
       - name: Run privileged Linux WireGuard interoperability test
         if: runner.os == 'Linux'
-        run: sudo env PATH="$PATH" CARGO_HOME="$HOME/.cargo" CARGO_TARGET_DIR="$PWD/target" DEVPORTAL_WG_INTEROP=1 cargo test --test wireguard_linux_interop -- --ignored
+        run: |
+          test_binary="$(find target/debug/deps -maxdepth 1 -type f -name 'wireguard_linux_interop-*' -executable -print -quit)"
+          test -n "$test_binary"
+          sudo env DEVPORTAL_WG_INTEROP=1 "$test_binary" --ignored
         working-directory: desktop

@@ -338,3 +338,8 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 
 ## Generic-netlink Clippy correction — 2026-11-29
 - Commit `eed219c7d16c1a4dc765d6abde966b8dc789ad24` passed formatting; Clippy flagged the netlink attribute-padding loop's modulo check under the repository's Rust 1.100 toolchain. Changed it to `is_multiple_of(4)`. The runtime test has not run yet.
+
+
+## Privileged test invocation correction — 2026-11-29
+- The generic-netlink change passed formatting, Clippy, ordinary tests and release builds. CI then failed because running Cargo under sudo gave rustup a root home with no default toolchain.
+- The workflow now runs the already-built ignored integration-test binary directly under sudo. This keeps Cargo/rustup under the runner user and grants root only to the test process; the generic-netlink setup and sustained traffic are now the pending CI check.
