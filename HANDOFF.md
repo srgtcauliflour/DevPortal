@@ -157,3 +157,5 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Documentation accuracy pass: corrected the README, roadmap, architecture and pairing protocol to distinguish the implemented desktop-created P12 transfer from future QR pairing and iPhone-originated key export. Updated security wording to clarify the desktop password crosses Tauri IPC but is not stored/logged, while P12 bytes remain native Rust and transfer directly to the phone.
 
 - Tauri command registration correction: explicitly registered both native P12 commands in the invoke handler. This ensures the desktop UI can invoke local P12 save and direct iPhone handoff; previously the functions existed but were not exposed through Tauri's command router.
+
+- README wording correction: the desktop P12 password is entered in the web UI and passed over Tauri IPC, so documentation now states accurately that only the P12 bytes are kept out of the webview.
