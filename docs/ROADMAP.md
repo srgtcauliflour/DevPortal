@@ -48,7 +48,9 @@
 - [ ] Clearly identify Apple operations that require the Developer website.
 
 ## M5 — Linux and Windows full-featured desktop clients
-- [ ] Establish native cross-platform desktop application architecture.
+- [x] Create cross-platform Rust core crate and Linux/Windows CI foundation.
+- [x] Define P12 task lifecycle with validation-before-completion.
+- [ ] Establish desktop application UI shell.
 - [ ] Direct App Store Connect API client and multi-account/team management.
 - [ ] Local encrypted credential vault and secure secret-entry flows.
 - [ ] Generate and retain exportable software private keys and CSRs.

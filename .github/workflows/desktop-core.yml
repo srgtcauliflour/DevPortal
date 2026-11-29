@@ -1,0 +1,41 @@
+name: Desktop Core
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-core.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+        working-directory: desktop
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: desktop
+      - name: Run tests
+        run: cargo test --workspace
+        working-directory: desktop
+      - name: Build release
+        run: cargo build --workspace --release
+        working-directory: desktop
