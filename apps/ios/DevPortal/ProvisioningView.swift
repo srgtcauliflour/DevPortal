@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ProvisioningView: View {
     @EnvironmentObject private var accountStore: AccountStore
+    @StateObject private var profileStore = ProvisioningProfileStore()
     @State private var selectedAccountID: UUID?
     @State private var options = ProvisioningOptions(bundleIDs: [], certificates: [], devices: [])
     @State private var selectedBundleID = ""
@@ -129,6 +130,32 @@ struct ProvisioningView: View {
                     }
                 }
             }
+            if !profileStore.records.isEmpty {
+                Section("Saved provisioning profiles") {
+                    ForEach(profileStore.records) { record in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(record.name).font(.headline)
+                            Text(record.profileType + " · " + record.bundleID)
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let expiry = record.expirationDate {
+                                Text("Expires \\(expiry.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            HStack {
+                                ShareLink(item: profileData(for: record),
+                                          preview: SharePreview(record.name + ".mobileprovision")) {
+                                    Label("Export", systemImage: "square.and.arrow.up")
+                                }
+                                Spacer()
+                                Button(role: .destructive) {
+                                    do { try profileStore.delete(record) }
+                                    catch { errorMessage = error.localizedDescription }
+                                } label: { Label("Delete", systemImage: "trash") }
+                            }.font(.footnote)
+                        }
+                    }
+                }
+            }
             if let infoMessage {
                 Section { Text(infoMessage).font(.footnote).foregroundStyle(.secondary) }
             }
@@ -141,6 +168,10 @@ struct ProvisioningView: View {
         .onChange(of: profileType) { _, _ in
             selectedCertificateIDs.removeAll()
         }
+    }
+
+    private func profileData(for record: ProvisioningProfileRecord) -> Data {
+        (try? profileStore.data(for: record)) ?? Data()
     }
 
     @MainActor
@@ -173,14 +204,17 @@ struct ProvisioningView: View {
             guard let pem = String(data: keyData, encoding: .utf8) else {
                 throw AppStoreConnectError.invalidPrivateKey
             }
-            createdProfile = try await AppStoreConnectClient(connection: connection, privateKeyPEM: pem)
+            let profile = try await AppStoreConnectClient(connection: connection, privateKeyPEM: pem)
                 .createProvisioningProfile(name: profileName, type: profileType, bundleID: selectedBundleID,
                                             certificateIDs: Array(selectedCertificateIDs),
                                             deviceIDs: Array(selectedDeviceIDs))
-            infoMessage = "Apple created the profile. Export it now and keep it with the matching private key."
+            createdProfile = profile
+            try profileStore.add(profile, accountID: connection.id, bundleID: selectedBundleID,
+                                 certificateIDs: Array(selectedCertificateIDs),
+                                 deviceIDs: Array(selectedDeviceIDs))
+            infoMessage = "Apple created the profile and DevPortal saved its signed data securely on this iPhone."
         } catch {
             errorMessage = error.localizedDescription
-            createdProfile = nil
         }
     }
 }

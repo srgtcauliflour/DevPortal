@@ -30,9 +30,11 @@
 ## M3 — Provisioning and signing packages
 - [x] iPhone UI to select App ID, matching certificate and registered devices.
 - [x] Create iOS Development and Ad Hoc profiles through App Store Connect API.
-- [x] Decode and export the returned .mobileprovision file.
+- [x] Retrieve and export the returned .mobileprovision file.
+- [x] Persist profile metadata and signed profile bytes in device-only Keychain.
+- [x] Retain App ID, certificate and device associations for each saved profile.
+- [ ] Parse CMS-signed profile payload and validate expiry, App ID and device coverage.
 - [ ] Real-account validation of profile creation and installability.
-- [ ] Profile inventory detail, expiry and device coverage validation.
 - [ ] ZIP package builder; manifest contains no passwords.
 - [ ] Expiration and device coverage checks.
 
