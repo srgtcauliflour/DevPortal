@@ -205,17 +205,38 @@ impl AppleApiClient {
         if !status.is_success() {
             return Err(AppleApiError::Http(status));
         }
-        let value: Value = response
+        let created: Value = response
             .json()
             .await
             .map_err(|_| AppleApiError::InvalidResponse)?;
-        let row = value.get("data").ok_or(AppleApiError::InvalidResponse)?;
-        let id = row
-            .get("id")
+        let id = created
+            .get("data")
+            .and_then(|row| row.get("id"))
             .and_then(Value::as_str)
-            .ok_or(AppleApiError::InvalidResponse)?;
-        let attributes = row
-            .get("attributes")
+            .ok_or(AppleApiError::InvalidResponse)?
+            .to_owned();
+
+        // Fetch the selectable certificateContent field instead of assuming POST returns DER.
+        let read_url = certificate_read_url(&id)?;
+        let read_response = self
+            .http
+            .get(read_url)
+            .bearer_auth(token)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .send()
+            .await
+            .map_err(|_| AppleApiError::Network)?;
+        let read_status = read_response.status();
+        if !read_status.is_success() {
+            return Err(AppleApiError::Http(read_status));
+        }
+        let value: Value = read_response
+            .json()
+            .await
+            .map_err(|_| AppleApiError::InvalidResponse)?;
+        let attributes = value
+            .get("data")
+            .and_then(|row| row.get("attributes"))
             .ok_or(AppleApiError::InvalidResponse)?;
         let content = attributes
             .get("certificateContent")
@@ -228,7 +249,7 @@ impl AppleApiClient {
             return Err(AppleApiError::InvalidResponse);
         }
         Ok(IssuedAppleCertificate {
-            id: id.to_owned(),
+            id,
             certificate_der,
             display_name: attributes
                 .get("displayName")
@@ -424,6 +445,15 @@ mod tests {
         verifying_key
             .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
             .unwrap();
+    }
+
+    #[test]
+    fn certificate_read_url_requests_binary_certificate_content_from_apple() {
+        let url = certificate_read_url("cert-123").unwrap();
+        assert_eq!(url.host_str(), Some("api.appstoreconnect.apple.com"));
+        assert_eq!(url.path(), "/v1/certificates/cert-123");
+        assert!(url.query().unwrap().contains("certificateContent"));
+        assert!(certificate_read_url("bad\nidentifier").is_err());
     }
 
     #[test]
