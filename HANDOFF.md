@@ -93,3 +93,7 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 ## CI correction — 2026-11-29
 - Commit `b55d9eb0` changed the Apple certificate flow to POST for certificate creation, then GET the created resource with the documented certificateContent field selector. Its Linux Desktop Core Clippy run exposed that the helper function was not included in the committed source blob, although its test and call site were present.
 - This commit adds the missing `certificate_read_url` helper to the actual source file. The earlier working tree blob was not part of the commit tree; this correction makes the implementation complete. Fresh CI is required.
+
+## Certificate readback compile correction — 2026-11-29
+- Commit `224126f0` added the missing `certificate_read_url` helper and passed formatting. Linux Clippy then caught that the POST request consumed the JWT String before the follow-up GET reused it.
+- This commit borrows the JWT for the POST request so the same short-lived token can authorize the certificate readback GET. No token is logged or exposed to the UI. Fresh Linux/Windows CI is required.
