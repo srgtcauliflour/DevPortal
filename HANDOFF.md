@@ -108,3 +108,10 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 - Added password validation (12–256 bytes, NUL rejected), SHA-256-derived local key identifier, key/certificate mismatch rejection, wrong-password and round-trip tests.
 - This core milestone still needs fresh Linux/Windows CI and Apple-platform interoperability testing. Desktop native save and direct QR/TLS pairing / return of actual P12 bytes to the initiating iPhone are the next implementation steps.
 - Security note: the PKCS#12 library internally owns key material during encoding/import; surrounding key DER and output buffers are zeroizing, but no claim is made that every internal crate allocation is securely erased.
+
+
+## Native desktop P12 export milestone — 2026-11-29
+- Added a Tauri command that locates the verified certificate using signing-key ID, Apple certificate ID and certificate type; combines it with the private key inside Rust; creates and strictly re-imports the password-protected P12; then writes it using a native save dialog and same-directory temporary file.
+- The password is moved into a zeroizing buffer and is never persisted. P12 bytes remain inside Rust and are never returned to the webview. The UI reports only filename, byte length and verification status.
+- Added password/confirmation UI and explicit confirmation before export. Generating a new CSR clears previously selected certificate state.
+- Desktop P12 generation + native local-file export is implemented in code, but awaits fresh CI and Apple/macOS/iOS interoperability validation. Direct P12 return to iPhone remains unimplemented.
