@@ -353,3 +353,6 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 ## WireGuard generic-netlink attribute correction — 2026-11-29
 - Commit `647475804a198c1f4b2e23edc0a84006ca76a5c0` passed standard Linux/Windows checks and reached the root-run netlink request, where the kernel returned `EINVAL` during device configuration.
 - Compared the request against the Linux WireGuard UAPI enum and corrected `WGDEVICE_A_PEERS` from attribute 9 to 8. The 190-second session still needs a successful fresh run.
+
+
+- The first UAPI correction changed `WGDEVICE_A_PEERS` to 8 but the device listen-port attribute was also one too high. Corrected `WGDEVICE_A_LISTEN_PORT` to 6 (`FWMARK` is 7); the previous run still ended at kernel `EINVAL` before handshake.
