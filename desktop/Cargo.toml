@@ -12,6 +12,8 @@ path = "src/lib.rs"
 base64 = "0.22"
 keyring = "4.2"
 p256 = { version = "0.13", features = ["ecdsa", "pem"] }
+p12-keystore = "0.3.2"
+sha2 = "0.10"
 rcgen = { version = "0.13", features = ["pem"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }

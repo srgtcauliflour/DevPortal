@@ -142,7 +142,7 @@ fn certificate_read_url(certificate_id: &str) -> Result<Url, AppleApiError> {
     {
         return Err(AppleApiError::InvalidResponse);
     }
-    let mut url = Url::parse(&format!("{APPLE_API_ORIGIN}/v1/certificates/"))
+    let mut url = Url::parse(&format!("{APPLE_API_ORIGIN}/v1/certificates"))
         .map_err(|_| AppleApiError::InvalidResponse)?;
     url.path_segments_mut()
         .map_err(|_| AppleApiError::InvalidResponse)?

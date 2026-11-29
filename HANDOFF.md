@@ -100,3 +100,11 @@ Never mark a placeholder complete. Distinguish implemented, tested, Apple-accoun
 
 ## JWT ownership correction — 2026-11-29
 - Commit `1760cb34` added the certificate readback helper. Linux Clippy found the POST request still moved the JWT String, despite the GET request borrowing it. This commit changes both POST and GET request builders to borrow the same short-lived token. CI must be rerun.
+
+
+## P12 generation milestone — 2026-11-29
+- Fixed the certificate readback URL regression found by the latest Desktop Core test run: the base URL no longer ends with an empty path segment before appending Apple's certificate ID.
+- Added the pure-Rust `p12-keystore` PKCS#12 writer and strict re-import validation to the shared desktop Rust signing core. The generated identity contains the existing PKCS#8 P-256 key and matching Apple X.509 certificate, uses AES-256 PBE / HMAC-SHA256 defaults, and is rejected unless strict re-import yields the same key DER and leaf certificate DER.
+- Added password validation (12–256 bytes, NUL rejected), SHA-256-derived local key identifier, key/certificate mismatch rejection, wrong-password and round-trip tests.
+- This core milestone still needs fresh Linux/Windows CI and Apple-platform interoperability testing. Desktop native save and direct QR/TLS pairing / return of actual P12 bytes to the initiating iPhone are the next implementation steps.
+- Security note: the PKCS#12 library internally owns key material during encoding/import; surrounding key DER and output buffers are zeroizing, but no claim is made that every internal crate allocation is securely erased.
