@@ -210,3 +210,10 @@ Architecture documented in `docs/PRIVATE-NETWORK.md`:
 - Hardened `desktop/src/private_network.rs`: fixed packet-length construction to avoid overlapping mutable/immutable borrows; replaced the zero-payload UDP fixture with a 4-byte application payload, correct UDP length, and a computed IPv4 header checksum. The test still exercises in-memory BoringTun peers only and does not imply a live tunnel.
 - Latest code commit: `54198ff27527e28fdfa9d13bdc96e7008bd05bbe`. Fresh CI remains unverified through the available workflow-run interface. If the user can view Actions, ask them to share a failing job/log only if the repository run cannot be accessed through an Actions read endpoint.
 - Next engineering step after CI feedback: add a pure Rust packet-loop/UDP transport harness with bounded queues, peer state and timer-driven `Tunn::update_timers`/egress handling, keeping OS TUN and route changes out of this stride.
+
+
+## Dependency risk — BoringTun 0.7.1 sustained-session regression
+- During continuation research, found open upstream issue cloudflare/boringtun#495 reporting that 0.7.1 library-only `Tunn` sessions can stop receiving transport packets roughly 15–30 seconds after handshake, while handshakes continue to succeed; the issue reporter states 0.6.0 did not show the symptom in their environment.
+- This is an upstream report, not independently reproduced in DevPortal. The current in-memory handshake/packet test is too short and uses two BoringTun peers, so it does not rule out interoperability or sustained-session regressions against another WireGuard implementation.
+- Do not build production transport around 0.7.1 or silently downgrade to 0.6.0. First add a sustained-session interoperability test against an independent WireGuard peer, exercise timer updates and keepalive/rekey windows, and review upstream fixes/releases. Keep the crate pinned until a version decision is evidence-based.
+- Source: https://github.com/cloudflare/boringtun/issues/495 ; version API docs: https://docs.rs/boringtun/0.7.1/boringtun/noise/struct.Tunn.html
